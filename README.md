@@ -89,8 +89,8 @@ Render backend setup:
 
 Seeded logins:
 
-- Super admin: `goodmorning1293@gmail.com` / `Mahi1234@`
-- Admin: `momenulislam900@gmail.com` / `12345678`
+- Super admin: `goodmorning****@gmail.com` / `**********`
+- Admin: `momenul****@gmail.com` / `********`
 - Sample doctors: use any seeded doctor email / `Doctor@123`
 
 Public account access:
