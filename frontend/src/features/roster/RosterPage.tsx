@@ -3,7 +3,7 @@ import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import interactionPlugin from "@fullcalendar/interaction";
 import { format } from "date-fns";
-import { Download, FileSpreadsheet, Printer, RefreshCw, Save } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, Info, Printer, RefreshCw, Save, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { errorMessage } from "@/api/client";
@@ -18,7 +18,7 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
 import { isAdminRole } from "@/lib/roles";
-import { cn, downloadBlob, formatMonth } from "@/lib/utils";
+import { cn, downloadBlob, formatMonth, MONTH_OPTIONS, YEAR_OPTIONS } from "@/lib/utils";
 import { useAuthStore } from "@/store/authStore";
 import type { Doctor, DutyAssignment, DutyType, MonthlySummary, RosterConflict } from "@/types/api";
 
@@ -54,7 +54,9 @@ export function RosterPage() {
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [doctorFilter, setDoctorFilter] = useState("");
   const [departmentFilter, setDepartmentFilter] = useState("");
+  const [conflictSeverityFilter, setConflictSeverityFilter] = useState<"all" | "high" | "medium">("all");
   const [generating, setGenerating] = useState(false);
+  const [confirmModalOpen, setConfirmModalOpen] = useState(false);
   const [manual, setManual] = useState({
     doctor_id: 0,
     duty_date: today.toISOString().slice(0, 10),
@@ -91,6 +93,7 @@ export function RosterPage() {
 
   const generate = useCallback(async () => {
     setGenerating(true);
+    setConfirmModalOpen(false);
     try {
       const result = await rosterApi.generate({
         month,
@@ -111,16 +114,24 @@ export function RosterPage() {
     }
   }, [load, month, year]);
 
+  const handleGenerateClick = useCallback(() => {
+    if (assignments.length > 0) {
+      setConfirmModalOpen(true);
+    } else {
+      void generate();
+    }
+  }, [assignments.length, generate]);
+
   const shortcuts = useMemo<Record<string, () => void>>(() => {
     if (!canManageRoster) {
       return noShortcuts;
     }
     return {
       "Ctrl+G": () => {
-        void generate();
+        handleGenerateClick();
       }
     };
-  }, [canManageRoster, generate]);
+  }, [canManageRoster, handleGenerateClick]);
   useKeyboardShortcuts(shortcuts);
 
   const eventData = useMemo(
@@ -165,18 +176,38 @@ export function RosterPage() {
     }
   }
 
+  const filteredConflicts = useMemo(() => {
+    if (conflictSeverityFilter === "all") return conflicts;
+    return conflicts.filter((c) => c.severity === conflictSeverityFilter);
+  }, [conflicts, conflictSeverityFilter]);
+
+  const highConflictCount = useMemo(() => conflicts.filter((c) => c.severity === "high").length, [conflicts]);
+  const mediumConflictCount = useMemo(() => conflicts.filter((c) => c.severity === "medium").length, [conflicts]);
+
   return (
     <div>
       <PageHeader
         eyebrow="Monthly Roster Generator"
         title={formatMonth(month, year)}
         actions={
-          <>
-            <Input className="w-24" type="number" min={1} max={12} value={month} onChange={(event) => setMonth(Number(event.target.value))} />
-            <Input className="w-28" type="number" min={2020} value={year} onChange={(event) => setYear(Number(event.target.value))} />
+          <div className="flex flex-wrap items-center gap-2">
+            <Select className="w-36" value={month} onChange={(event) => setMonth(Number(event.target.value))}>
+              {MONTH_OPTIONS.map((item) => (
+                <option key={item.value} value={item.value}>
+                  {item.label}
+                </option>
+              ))}
+            </Select>
+            <Select className="w-28" value={year} onChange={(event) => setYear(Number(event.target.value))}>
+              {YEAR_OPTIONS.map((y) => (
+                <option key={y} value={y}>
+                  {y}
+                </option>
+              ))}
+            </Select>
             {canManageRoster ? (
-              <Button onClick={generate} disabled={generating}>
-                <RefreshCw className="h-4 w-4" />
+              <Button onClick={handleGenerateClick} disabled={generating}>
+                <RefreshCw className={cn("h-4 w-4", generating && "animate-spin")} />
                 {generating ? "Generating" : "Generate"}
               </Button>
             ) : null}
@@ -192,9 +223,43 @@ export function RosterPage() {
               <Printer className="h-4 w-4" />
               Print
             </Button>
-          </>
+          </div>
         }
       />
+
+      {confirmModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-150">
+          <Card className="max-w-md w-full border-amber-500/30 bg-background shadow-2xl">
+            <CardHeader className="flex flex-row items-start justify-between pb-2">
+              <div className="flex items-center gap-2.5">
+                <AlertTriangle className="h-5 w-5 text-amber-400" />
+                <CardTitle className="text-lg">Regenerate Monthly Roster?</CardTitle>
+              </div>
+              <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setConfirmModalOpen(false)}>
+                <X className="h-4 w-4" />
+              </Button>
+            </CardHeader>
+            <CardContent className="space-y-4 pt-2">
+              <p className="text-sm text-muted-foreground">
+                There are already <span className="font-semibold text-foreground">{assignments.length} duty assignments</span> scheduled for{" "}
+                <span className="font-semibold text-foreground">{formatMonth(month, year)}</span>.
+              </p>
+              <p className="text-sm text-muted-foreground">
+                Regenerating will recalculate the entire shift schedule using fairness scoring and department constraints. Any manual overrides flagged as preserved will be kept.
+              </p>
+              <div className="flex gap-2 justify-end pt-2">
+                <Button variant="secondary" onClick={() => setConfirmModalOpen(false)}>
+                  Cancel
+                </Button>
+                <Button onClick={generate} disabled={generating}>
+                  <RefreshCw className="mr-2 h-4 w-4" />
+                  Confirm & Regenerate
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
 
       <section className="mb-6 grid gap-4 md:grid-cols-2 xl:grid-cols-5">
         <Card>
@@ -332,11 +397,39 @@ export function RosterPage() {
             </Card>
 
             <Card>
-              <CardHeader>
-                <CardTitle>Conflict Monitor</CardTitle>
+              <CardHeader className="pb-3">
+                <div className="flex items-center justify-between">
+                  <CardTitle>Conflict Monitor</CardTitle>
+                  {conflicts.length > 0 && (
+                    <div className="flex gap-1 text-xs">
+                      <button
+                        className={cn("px-2 py-0.5 rounded", conflictSeverityFilter === "all" ? "bg-secondary font-semibold" : "text-muted-foreground")}
+                        onClick={() => setConflictSeverityFilter("all")}
+                      >
+                        All ({conflicts.length})
+                      </button>
+                      {highConflictCount > 0 && (
+                        <button
+                          className={cn("px-2 py-0.5 rounded text-rose-400", conflictSeverityFilter === "high" ? "bg-rose-500/20 font-semibold" : "")}
+                          onClick={() => setConflictSeverityFilter("high")}
+                        >
+                          High ({highConflictCount})
+                        </button>
+                      )}
+                      {mediumConflictCount > 0 && (
+                        <button
+                          className={cn("px-2 py-0.5 rounded text-amber-400", conflictSeverityFilter === "medium" ? "bg-amber-500/20 font-semibold" : "")}
+                          onClick={() => setConflictSeverityFilter("medium")}
+                        >
+                          Medium ({mediumConflictCount})
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
               </CardHeader>
               <CardContent className="max-h-[420px] space-y-3 overflow-y-auto">
-                {conflicts.map((conflict, index) => (
+                {filteredConflicts.map((conflict, index) => (
                   <div key={`${conflict.code}-${index}`} className="rounded-md border bg-background/70 p-3">
                     <div className="mb-2 flex items-center justify-between gap-3">
                       <Badge variant={conflict.severity === "high" ? "destructive" : "warning"}>{conflict.code}</Badge>
@@ -345,7 +438,13 @@ export function RosterPage() {
                     <p className="text-sm text-muted-foreground">{conflict.message}</p>
                   </div>
                 ))}
-                {!conflicts.length ? <p className="py-6 text-center text-sm text-muted-foreground">No conflicts detected</p> : null}
+                {!conflicts.length ? (
+                  <div className="py-8 text-center text-emerald-400">
+                    <CheckCircle2 className="mx-auto h-8 w-8 mb-2 opacity-80" />
+                    <p className="font-semibold text-sm">Zero Conflicts Detected</p>
+                    <p className="text-xs text-muted-foreground mt-1">All shift assignments comply with leave, rest, and coverage constraints.</p>
+                  </div>
+                ) : null}
               </CardContent>
             </Card>
           </div>
@@ -355,7 +454,13 @@ export function RosterPage() {
       <section className="mt-6">
         <Card>
           <CardHeader>
-            <CardTitle>Monthly Summary</CardTitle>
+            <div className="flex items-center justify-between">
+              <CardTitle>Monthly Summary</CardTitle>
+              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Info className="h-3.5 w-3.5" />
+                <span>Fairness score (0–100) reflects balanced distribution across weekends and night shifts</span>
+              </div>
+            </div>
           </CardHeader>
           <CardContent>
             <div className="overflow-x-auto">
@@ -369,7 +474,7 @@ export function RosterPage() {
                     <th className="border-b p-3 font-medium">Outdoor</th>
                     <th className="border-b p-3 font-medium">Night</th>
                     <th className="border-b p-3 font-medium">Total</th>
-                    <th className="border-b p-3 font-medium">Fairness</th>
+                    <th className="border-b p-3 font-medium text-emerald-400">Fairness</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -382,7 +487,7 @@ export function RosterPage() {
                       <td className="border-b p-3">{row.outdoor}</td>
                       <td className="border-b p-3">{row.night}</td>
                       <td className="border-b p-3">{row.total}</td>
-                      <td className="border-b p-3">{row.fairness_score}</td>
+                      <td className="border-b p-3 font-medium text-emerald-400">{row.fairness_score}</td>
                     </tr>
                   ))}
                 </tbody>

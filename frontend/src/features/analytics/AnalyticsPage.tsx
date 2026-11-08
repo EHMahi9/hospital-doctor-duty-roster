@@ -7,7 +7,8 @@ import { analyticsApi } from "@/api/endpoints";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import { MONTH_OPTIONS, YEAR_OPTIONS } from "@/lib/utils";
 import type { BalanceLedger } from "@/types/api";
 
 export function AnalyticsPage() {
@@ -39,10 +40,22 @@ export function AnalyticsPage() {
         eyebrow="Roster Intelligence"
         title="Balance Ledger and Workload Analytics"
         actions={
-          <>
-            <Input className="w-24" type="number" min={1} max={12} value={month} onChange={(event) => setMonth(Number(event.target.value))} />
-            <Input className="w-28" type="number" min={2020} value={year} onChange={(event) => setYear(Number(event.target.value))} />
-          </>
+          <div className="flex items-center gap-2">
+            <Select className="w-36" value={month} onChange={(event) => setMonth(Number(event.target.value))}>
+              {MONTH_OPTIONS.map((item) => (
+                <option key={item.value} value={item.value}>
+                  {item.label}
+                </option>
+              ))}
+            </Select>
+            <Select className="w-28" value={year} onChange={(event) => setYear(Number(event.target.value))}>
+              {YEAR_OPTIONS.map((y) => (
+                <option key={y} value={y}>
+                  {y}
+                </option>
+              ))}
+            </Select>
+          </div>
         }
       />
 

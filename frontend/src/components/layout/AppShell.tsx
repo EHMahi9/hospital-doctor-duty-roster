@@ -2,6 +2,7 @@ import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { BarChart3, CalendarDays, ClipboardList, LayoutDashboard, LogOut, Stethoscope, UserRoundCog } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { ServerStatusBanner } from "@/components/layout/ServerStatusBanner";
 import { isAdminRole } from "@/lib/roles";
 import { useAuthStore } from "@/store/authStore";
 import { cn } from "@/lib/utils";
@@ -72,6 +73,7 @@ export function AppShell() {
       </aside>
 
       <div className="xl:pl-72">
+        <ServerStatusBanner />
         <header className="no-print sticky top-0 z-20 border-b bg-background/88 px-4 py-3 backdrop-blur xl:hidden">
           <div className="flex items-center justify-between">
             <div>

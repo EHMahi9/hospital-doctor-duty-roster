@@ -8,7 +8,8 @@ import { errorMessage } from "@/api/client";
 import { MetricCard } from "@/components/layout/MetricCard";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import { MONTH_OPTIONS, YEAR_OPTIONS } from "@/lib/utils";
 import type { DashboardOverview } from "@/types/api";
 
 const colors = ["#14b8a6", "#f59e0b", "#38bdf8", "#fb7185"];
@@ -46,10 +47,22 @@ export function DashboardPage() {
         eyebrow="Command Center"
         title="Hospital Duty Dashboard"
         actions={
-          <>
-            <Input className="w-28" type="number" min={1} max={12} value={month} onChange={(event) => setMonth(Number(event.target.value))} />
-            <Input className="w-32" type="number" min={2020} value={year} onChange={(event) => setYear(Number(event.target.value))} />
-          </>
+          <div className="flex items-center gap-2">
+            <Select className="w-36" value={month} onChange={(event) => setMonth(Number(event.target.value))}>
+              {MONTH_OPTIONS.map((item) => (
+                <option key={item.value} value={item.value}>
+                  {item.label}
+                </option>
+              ))}
+            </Select>
+            <Select className="w-28" value={year} onChange={(event) => setYear(Number(event.target.value))}>
+              {YEAR_OPTIONS.map((y) => (
+                <option key={y} value={y}>
+                  {y}
+                </option>
+              ))}
+            </Select>
+          </div>
         }
       />
 

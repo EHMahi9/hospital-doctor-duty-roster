@@ -1,5 +1,5 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
-import { CheckCircle2, Pencil, Plus, Search, Trash2, XCircle } from "lucide-react";
+import { CheckCircle2, Pencil, Plus, RotateCcw, Search, Trash2, XCircle } from "lucide-react";
 import { toast } from "sonner";
 
 import { errorMessage } from "@/api/client";
@@ -35,6 +35,7 @@ export function DoctorsPage() {
   const [departments, setDepartments] = useState<Department[]>([]);
   const [search, setSearch] = useState("");
   const [departmentFilter, setDepartmentFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"active" | "all" | "inactive">("active");
   const [loading, setLoading] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState<DoctorForm>(emptyForm);
@@ -43,11 +44,14 @@ export function DoctorsPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
+      const is_active_param =
+        statusFilter === "active" ? true : statusFilter === "inactive" ? false : undefined;
+
       const [doctorRows, departmentRows] = await Promise.all([
         doctorApi.list({
           search: search || undefined,
           department_id: departmentFilter ? Number(departmentFilter) : undefined,
-          is_active: true
+          is_active: is_active_param
         }),
         doctorApi.departments()
       ]);
@@ -61,7 +65,7 @@ export function DoctorsPage() {
     } finally {
       setLoading(false);
     }
-  }, [departmentFilter, form.department_id, search]);
+  }, [departmentFilter, form.department_id, search, statusFilter]);
 
   useEffect(() => {
     load();
@@ -125,6 +129,16 @@ export function DoctorsPage() {
     }
   }
 
+  async function reactivateDoctor(id: number) {
+    try {
+      await doctorApi.update(id, { is_active: true });
+      toast.success("Doctor reactivated");
+      load();
+    } catch (error) {
+      toast.error(errorMessage(error));
+    }
+  }
+
   return (
     <div>
       <PageHeader
@@ -142,25 +156,30 @@ export function DoctorsPage() {
         <Card className="min-w-0">
           <CardHeader>
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-              <CardTitle>Active Doctors</CardTitle>
+              <CardTitle>Doctor Registry ({doctors.length})</CardTitle>
               <div className="flex flex-col gap-2 sm:flex-row">
                 <div className="relative">
                   <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                   <Input
                     ref={searchRef}
-                    className="min-w-72 pl-9"
+                    className="min-w-64 pl-9"
                     placeholder="Search doctors"
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
                   />
                 </div>
-                <Select value={departmentFilter} onChange={(event) => setDepartmentFilter(event.target.value)}>
+                <Select className="w-40" value={departmentFilter} onChange={(event) => setDepartmentFilter(event.target.value)}>
                   <option value="">All departments</option>
                   {departments.map((department) => (
                     <option key={department.id} value={department.id}>
                       {department.name}
                     </option>
                   ))}
+                </Select>
+                <Select className="w-32" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as "active" | "all" | "inactive")}>
+                  <option value="active">Active only</option>
+                  <option value="all">All statuses</option>
+                  <option value="inactive">Inactive only</option>
                 </Select>
               </div>
             </div>
@@ -182,7 +201,7 @@ export function DoctorsPage() {
                 </thead>
                 <tbody>
                   {doctors.map((doctor) => (
-                    <tr key={doctor.id} className="hover:bg-secondary/40">
+                    <tr key={doctor.id} className={`hover:bg-secondary/40 ${!doctor.is_active ? "opacity-60" : ""}`}>
                       <td className="border-b p-3">
                         <p className="font-semibold">{doctor.name}</p>
                         <p className="text-xs text-muted-foreground">{doctor.email}</p>
@@ -203,9 +222,15 @@ export function DoctorsPage() {
                           <Button variant="outline" size="icon" aria-label="Edit doctor" onClick={() => editDoctor(doctor)}>
                             <Pencil className="h-4 w-4" />
                           </Button>
-                          <Button variant="destructive" size="icon" aria-label="Deactivate doctor" onClick={() => removeDoctor(doctor.id)}>
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
+                          {doctor.is_active ? (
+                            <Button variant="destructive" size="icon" aria-label="Deactivate doctor" onClick={() => removeDoctor(doctor.id)}>
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          ) : (
+                            <Button variant="secondary" size="icon" aria-label="Reactivate doctor" onClick={() => reactivateDoctor(doctor.id)}>
+                              <RotateCcw className="h-4 w-4 text-emerald-400" />
+                            </Button>
+                          )}
                         </div>
                       </td>
                     </tr>
