@@ -12,7 +12,9 @@ import type {
   LoginResponse,
   MonthlySummary,
   RegisterPayload,
-  RosterConflict
+  ReplacementCandidate,
+  RosterConflict,
+  WhatsAppDigestResponse
 } from "@/types/api";
 
 export const authApi = {
@@ -93,6 +95,16 @@ export const rosterApi = {
     const { data } = await api.get<Blob>(`/roster/export.${type}`, {
       params: { month, year },
       responseType: "blob"
+    });
+    return data;
+  },
+  replacements: async (params: { duty_date: string; duty_type: DutyType; exclude_doctor_id?: number; limit?: number }) => {
+    const { data } = await api.get<ReplacementCandidate[]>("/roster/replacements", { params });
+    return data;
+  },
+  whatsappDigest: async (target_date: string, lang: "bn" | "en" = "bn") => {
+    const { data } = await api.get<WhatsAppDigestResponse>("/roster/whatsapp-digest", {
+      params: { target_date, lang }
     });
     return data;
   }

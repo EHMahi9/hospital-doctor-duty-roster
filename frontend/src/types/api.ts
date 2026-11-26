@@ -137,3 +137,24 @@ export interface BalanceLedger {
   fairness_score: number;
   workload_score: number;
 }
+
+export interface ReplacementCandidate {
+  doctor_id: number;
+  doctor_name: string;
+  department: string;
+  designation: string;
+  phone: string;
+  monthly_duties: number;
+  max_monthly_duty: number;
+  night_duties: number;
+  preferred_shift: PreferredShift;
+  suitability_score: number;
+}
+
+export interface WhatsAppDigestResponse {
+  target_date: string;
+  clinic_name: string;
+  lang: "bn" | "en";
+  assignment_count: number;
+  message: string;
+}

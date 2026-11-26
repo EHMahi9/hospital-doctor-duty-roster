@@ -1,4 +1,5 @@
 from datetime import date
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import StreamingResponse
@@ -8,18 +9,20 @@ from app.api.deps import get_current_user, require_roles
 from app.db.session import get_db
 from app.models.doctor import Doctor
 from app.models.duty import DutyAssignment
-from app.models.enums import UserRole
+from app.models.enums import DutyType, UserRole
 from app.models.user import User
 from app.schemas.roster import (
     ConflictRead,
     DutyAssignmentRead,
     MonthlySummary,
+    ReplacementCandidateRead,
     RosterGenerateRequest,
     RosterGenerateResponse,
     RosterManualOverrideRequest,
+    WhatsAppDigestRead,
 )
 from app.services.analytics_service import calculate_monthly_summary, month_bounds
-from app.services.export_service import export_roster_pdf, export_roster_xlsx
+from app.services.export_service import export_roster_pdf, export_roster_xlsx, format_whatsapp_digest
 from app.services.roster_scheduler import RosterScheduler
 
 router = APIRouter()
@@ -72,6 +75,33 @@ def manual_override(
     if not assignment:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=conflicts)
     return assignment
+
+
+@router.get("/replacements", response_model=list[ReplacementCandidateRead])
+def suggest_replacements(
+    duty_date: date,
+    duty_type: DutyType,
+    exclude_doctor_id: int | None = None,
+    limit: int = Query(default=5, ge=1, le=20),
+    db: Session = Depends(get_db),
+    _: User = Depends(get_current_user),
+) -> list[dict]:
+    return RosterScheduler(db).suggest_replacements(
+        duty_date=duty_date,
+        duty_type=duty_type,
+        exclude_doctor_id=exclude_doctor_id,
+        limit=limit,
+    )
+
+
+@router.get("/whatsapp-digest", response_model=WhatsAppDigestRead)
+def whatsapp_digest(
+    target_date: date = Query(default_factory=date.today),
+    lang: Literal["bn", "en"] = "bn",
+    db: Session = Depends(get_db),
+    _: User = Depends(get_current_user),
+) -> dict:
+    return format_whatsapp_digest(db, target_date, lang=lang)
 
 
 @router.get("/conflicts", response_model=list[ConflictRead])

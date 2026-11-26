@@ -3,7 +3,7 @@ import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import interactionPlugin from "@fullcalendar/interaction";
 import { format } from "date-fns";
-import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, Info, Printer, RefreshCw, Save, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, Info, MessageSquare, Printer, RefreshCw, Save, UserSearch, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { errorMessage } from "@/api/client";
@@ -20,7 +20,7 @@ import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
 import { isAdminRole } from "@/lib/roles";
 import { cn, downloadBlob, formatMonth, MONTH_OPTIONS, YEAR_OPTIONS } from "@/lib/utils";
 import { useAuthStore } from "@/store/authStore";
-import type { Doctor, DutyAssignment, DutyType, MonthlySummary, RosterConflict } from "@/types/api";
+import type { Doctor, DutyAssignment, DutyType, MonthlySummary, ReplacementCandidate, RosterConflict } from "@/types/api";
 
 const dutyTypes: DutyType[] = [
   "Emergency Morning",
@@ -57,6 +57,9 @@ export function RosterPage() {
   const [conflictSeverityFilter, setConflictSeverityFilter] = useState<"all" | "high" | "medium">("all");
   const [generating, setGenerating] = useState(false);
   const [confirmModalOpen, setConfirmModalOpen] = useState(false);
+  const [copyingDigest, setCopyingDigest] = useState(false);
+  const [replacements, setReplacements] = useState<ReplacementCandidate[]>([]);
+  const [loadingReplacements, setLoadingReplacements] = useState(false);
   const [manual, setManual] = useState({
     doctor_id: 0,
     duty_date: today.toISOString().slice(0, 10),
@@ -176,6 +179,38 @@ export function RosterPage() {
     }
   }
 
+  async function copyWhatsAppDigest() {
+    setCopyingDigest(true);
+    try {
+      const targetDate = manual.duty_date || `${year}-${String(month).padStart(2, "0")}-01`;
+      const digest = await rosterApi.whatsappDigest(targetDate, "bn");
+      await navigator.clipboard.writeText(digest.message);
+      toast.success(`Copied WhatsApp shift digest for ${digest.target_date}`);
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      setCopyingDigest(false);
+    }
+  }
+
+  async function findReplacements() {
+    setLoadingReplacements(true);
+    try {
+      const candidates = await rosterApi.replacements({
+        duty_date: manual.duty_date,
+        duty_type: manual.duty_type
+      });
+      setReplacements(candidates);
+      if (!candidates.length) {
+        toast.warning("No zero-conflict replacement doctors found for this slot.");
+      }
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      setLoadingReplacements(false);
+    }
+  }
+
   const filteredConflicts = useMemo(() => {
     if (conflictSeverityFilter === "all") return conflicts;
     return conflicts.filter((c) => c.severity === conflictSeverityFilter);
@@ -218,6 +253,10 @@ export function RosterPage() {
             <Button variant="secondary" onClick={() => exportRoster("pdf")}>
               <Download className="h-4 w-4" />
               PDF
+            </Button>
+            <Button variant="outline" onClick={copyWhatsAppDigest} disabled={copyingDigest}>
+              <MessageSquare className="h-4 w-4" />
+              {copyingDigest ? "Copying" : "WhatsApp"}
             </Button>
             <Button variant="outline" onClick={() => window.print()}>
               <Printer className="h-4 w-4" />
@@ -388,10 +427,38 @@ export function RosterPage() {
                     <Label>Notes</Label>
                     <Textarea value={manual.notes} onChange={(event) => setManual({ ...manual, notes: event.target.value })} />
                   </div>
-                  <Button className="w-full">
-                    <Save className="h-4 w-4" />
-                    Save override
-                  </Button>
+                  <div className="flex flex-col gap-2">
+                    <Button type="button" variant="secondary" className="w-full" onClick={findReplacements} disabled={loadingReplacements}>
+                      <UserSearch className="h-4 w-4" />
+                      {loadingReplacements ? "Checking eligible doctors..." : "Find conflict-free cover"}
+                    </Button>
+                    {replacements.length > 0 && (
+                      <div className="rounded-md border bg-background/60 p-2.5 space-y-1.5">
+                        <p className="text-xs font-medium text-muted-foreground">Eligible replacements (click to select):</p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {replacements.map((cand) => (
+                            <button
+                              key={cand.doctor_id}
+                              type="button"
+                              onClick={() => setManual({ ...manual, doctor_id: cand.doctor_id })}
+                              className={cn(
+                                "rounded border px-2 py-1 text-left text-xs transition-colors",
+                                manual.doctor_id === cand.doctor_id
+                                  ? "border-emerald-500 bg-emerald-500/15 text-emerald-300"
+                                  : "border-border hover:bg-secondary"
+                              )}
+                            >
+                              <span className="font-semibold">{cand.doctor_name}</span> ({cand.monthly_duties}/{cand.max_monthly_duty})
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    <Button className="w-full">
+                      <Save className="h-4 w-4" />
+                      Save override
+                    </Button>
+                  </div>
                 </form>
               </CardContent>
             </Card>

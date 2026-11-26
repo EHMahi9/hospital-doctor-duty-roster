@@ -77,3 +77,24 @@ class MonthlySummary(BaseModel):
     night_duties: int
     overtime_hours: float
     by_doctor: list[dict[str, Any]]
+
+
+class ReplacementCandidateRead(BaseModel):
+    doctor_id: int
+    doctor_name: str
+    department: str
+    designation: str
+    phone: str
+    monthly_duties: int
+    max_monthly_duty: int
+    night_duties: int
+    preferred_shift: str
+    suitability_score: float
+
+
+class WhatsAppDigestRead(BaseModel):
+    target_date: str
+    clinic_name: str
+    lang: str
+    assignment_count: int
+    message: str

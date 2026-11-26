@@ -283,6 +283,86 @@ class RosterScheduler:
         self.db.refresh(assignment)
         return assignment, conflicts
 
+    def suggest_replacements(
+        self,
+        *,
+        duty_date: date,
+        duty_type: DutyType,
+        exclude_doctor_id: int | None = None,
+        limit: int = 5,
+    ) -> list[dict[str, Any]]:
+        """Rank eligible zero-conflict replacement doctors by lowest current workload."""
+        definition = self._definition_for(duty_type)
+        start, end = month_bounds(duty_date.month, duty_date.year)
+        doctors = (
+            self.db.query(Doctor)
+            .options(joinedload(Doctor.department))
+            .filter(Doctor.is_active.is_(True))
+            .order_by(Doctor.name.asc())
+            .all()
+        )
+        existing_assignments = self._load_assignments(start, end)
+        assignments_by_doctor_day = self._assignments_by_doctor_day(existing_assignments)
+        approved_leaves = self._approved_leave_dates(start, end)
+
+        monthly_counts = defaultdict(int)
+        type_counts = defaultdict(lambda: defaultdict(int))
+        night_counts = defaultdict(int)
+        workload_scores = defaultdict(float)
+
+        for assignment in existing_assignments:
+            monthly_counts[assignment.doctor_id] += 1
+            type_counts[assignment.doctor_id][assignment.duty_type] += 1
+            workload_scores[assignment.doctor_id] += self._definition_for(assignment.duty_type).workload_weight
+            if assignment.shift == ShiftType.NIGHT:
+                night_counts[assignment.doctor_id] += 1
+
+        ranked: list[tuple[float, int, dict[str, Any]]] = []
+        deterministic_rng = Random(0)
+        for doctor in doctors:
+            if exclude_doctor_id is not None and doctor.id == exclude_doctor_id:
+                continue
+            blockers = self._candidate_blockers(
+                doctor=doctor,
+                duty_date=duty_date,
+                definition=definition,
+                approved_leaves=approved_leaves,
+                assignments_by_doctor_day=assignments_by_doctor_day,
+                monthly_count=monthly_counts[doctor.id],
+            )
+            if blockers:
+                continue
+            score = self._candidate_score(
+                doctor=doctor,
+                definition=definition,
+                monthly_count=monthly_counts[doctor.id],
+                type_count=type_counts[doctor.id][definition.duty_type],
+                night_count=night_counts[doctor.id],
+                workload_score=workload_scores[doctor.id],
+                random=deterministic_rng,
+            )
+            ranked.append(
+                (
+                    score,
+                    doctor.id,
+                    {
+                        "doctor_id": doctor.id,
+                        "doctor_name": doctor.name,
+                        "department": doctor.department.name if doctor.department else "",
+                        "designation": doctor.designation,
+                        "phone": doctor.phone,
+                        "monthly_duties": monthly_counts[doctor.id],
+                        "max_monthly_duty": doctor.max_monthly_duty,
+                        "night_duties": night_counts[doctor.id],
+                        "preferred_shift": doctor.preferred_shift.value,
+                        "suitability_score": round(score, 2),
+                    },
+                )
+            )
+
+        ranked.sort(key=lambda item: (item[0], item[1]))
+        return [item[2] for item in ranked[: max(1, limit)]]
+
     def detect_conflicts(self, *, month: int, year: int) -> list[dict[str, Any]]:
         start, end = month_bounds(month, year)
         doctors = {doctor.id: doctor for doctor in self.db.query(Doctor).all()}

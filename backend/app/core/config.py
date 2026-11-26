@@ -5,6 +5,10 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     app_name: str = "Hospital Doctor Duty Roster API"
+    clinic_name: str = "City Specialized Hospital & Diagnostic Center"
+    clinic_tagline: str = "Monthly Duty Roster & Shift Governance"
+    clinic_address: str = "Dhaka, Bangladesh"
+    clinic_phone: str = "+880 1879-450876"
     environment: str = "development"
     api_prefix: str = "/api"
     database_url: str = "postgresql+psycopg://roster:roster@localhost:5432/roster_db"

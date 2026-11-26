@@ -1,0 +1,19 @@
+{
+  "clinic_name": "Savar Care Specialized Hospital & Diagnostic Center",
+  "clinic_address": "Thana Stand, Savar, Dhaka",
+  "clinic_phone": "+880 1711-000999",
+  "doctors": [
+    { "name": "Dr. Tariqul Islam", "department_code": "EMR", "designation": "Emergency MO", "preferred_shift": "morning", "weekly_off_day": "Friday", "max_monthly_duty": 18, "phone": "+8801711100001" },
+    { "name": "Dr. Farzana Yasmin", "department_code": "EMR", "designation": "RMO", "preferred_shift": "evening", "weekly_off_day": "Saturday", "max_monthly_duty": 18, "phone": "+8801711100002" },
+    { "name": "Dr. Mehedi Hasan", "department_code": "EMR", "designation": "RMO", "preferred_shift": "night", "weekly_off_day": "Sunday", "max_monthly_duty": 18, "phone": "+8801711100003" },
+    { "name": "Dr. Nusrat Jahan", "department_code": "MED", "designation": "Consultant Medicine", "preferred_shift": "morning", "weekly_off_day": "Friday", "max_monthly_duty": 18, "phone": "+8801711100004" },
+    { "name": "Dr. Ashraful Alam", "department_code": "MED", "designation": "Medical Officer", "preferred_shift": "flexible", "weekly_off_day": "Monday", "max_monthly_duty": 18, "phone": "+8801711100005" },
+    { "name": "Dr. Samira Chowdhury", "department_code": "OBG", "designation": "Gynecology RMO", "preferred_shift": "morning", "weekly_off_day": "Tuesday", "max_monthly_duty": 18, "phone": "+8801711100006" },
+    { "name": "Dr. Kamrul Hasan", "department_code": "SUR", "designation": "Surgical Registrar", "preferred_shift": "evening", "weekly_off_day": "Wednesday", "max_monthly_duty": 18, "phone": "+8801711100007" },
+    { "name": "Dr. Lamia Rahman", "department_code": "ICU", "designation": "ICU Medical Officer", "preferred_shift": "night", "weekly_off_day": "Thursday", "max_monthly_duty": 18, "phone": "+8801711100008" },
+    { "name": "Dr. Tanvir Ahmed", "department_code": "CAR", "designation": "Cardiology MO", "preferred_shift": "flexible", "weekly_off_day": "Friday", "max_monthly_duty": 18, "phone": "+8801711100009" },
+    { "name": "Dr. Sadia Afrin", "department_code": "PED", "designation": "Pediatric RMO", "preferred_shift": "morning", "weekly_off_day": "Saturday", "max_monthly_duty": 18, "phone": "+8801711100010" },
+    { "name": "Dr. Rafiqul Islam", "department_code": "ORT", "designation": "Ortho Medical Officer", "preferred_shift": "flexible", "weekly_off_day": "Sunday", "max_monthly_duty": 18, "phone": "+8801711100011" },
+    { "name": "Dr. Sabrina Akter", "department_code": "EMR", "designation": "Emergency MO", "preferred_shift": "flexible", "weekly_off_day": "Tuesday", "max_monthly_duty": 18, "phone": "+8801711100012" }
+  ]
+}
