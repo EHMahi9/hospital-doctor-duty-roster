@@ -209,6 +209,7 @@ export const publicClinicScheduleApi = {
     q?: string;
     limit?: number;
     offset?: number;
+    cancellation_offset?: number;
   }) => {
     const { data } = await api.get<PublicClinicSchedule>("/public/clinic-sessions", { params });
     return data;

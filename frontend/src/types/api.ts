@@ -400,6 +400,7 @@ export interface PublicClinicSchedule {
   generated_at: string;
   last_updated: string;
   next_offset: number | null;
+  cancellations_next_offset: number | null;
   sessions: PublicClinicSession[];
   cancellations: PublicClinicCancellation[];
 }

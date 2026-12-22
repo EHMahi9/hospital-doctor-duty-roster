@@ -158,7 +158,7 @@ export function ClinicSchedulePage() {
   }
 
   async function loadMore() {
-    if (!data || data.next_offset === null) return;
+    if (!data || (data.next_offset === null && data.cancellations_next_offset === null)) return;
     setLoadingMore(true);
     try {
       const bounds = rangeBounds(applied.from, applied.to);
@@ -166,14 +166,19 @@ export function ClinicSchedulePage() {
         ...bounds,
         q: applied.search || undefined,
         limit: 50,
-        offset: data.next_offset,
+        offset: data.next_offset ?? 0,
+        cancellation_offset: data.cancellations_next_offset ?? 0,
       });
       setData((current) =>
         current
           ? {
               ...more,
-              sessions: [...current.sessions, ...more.sessions],
-              cancellations: current.cancellations,
+              sessions: current.next_offset === null
+                ? current.sessions
+                : [...current.sessions, ...more.sessions],
+              cancellations: current.cancellations_next_offset === null
+                ? current.cancellations
+                : [...current.cancellations, ...more.cancellations],
             }
           : more,
       );
@@ -299,7 +304,7 @@ export function ClinicSchedulePage() {
               </section>
             ) : null}
 
-            {data.next_offset !== null ? (
+            {data.next_offset !== null || data.cancellations_next_offset !== null ? (
               <div className="patient-schedule-load-more-wrap">
                 <button className="patient-schedule-secondary" type="button" onClick={loadMore} disabled={loadingMore}>
                   {loadingMore ? "Loading…" : "Load more sessions"}

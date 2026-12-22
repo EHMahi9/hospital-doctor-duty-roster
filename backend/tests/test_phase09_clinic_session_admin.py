@@ -1,5 +1,11 @@
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+from threading import Barrier
+
+from fastapi.testclient import TestClient
+
 from app.core.security import create_access_token
-from app.models import ClinicSessionEvent, Department, Doctor, User
+from app.models import AuditLog, ClinicSession, ClinicSessionEvent, Department, Doctor, User
 from app.models.enums import PreferredShift, UserRole
 
 
@@ -218,3 +224,65 @@ def test_session_validation_and_revision_conflict_are_safe(api_env):
     listing = _request(client, accounts["admin"], "GET", "/admin?status=draft&limit=10")
     assert listing.status_code == 200
     assert all(item["status"] == "draft" for item in listing.json())
+
+
+
+def test_concurrent_session_updates_only_commit_one_revision(postgres_app_env):
+    app, sessions = postgres_app_env
+    with sessions() as db:
+        department = Department(name="Synthetic Concurrent Cardiology", code="SYN-CON-CARD")
+        admin = User(
+            full_name="Synthetic Concurrent Admin",
+            email="concurrent-admin@clinic-session-test.example",
+            hashed_password="not-used-by-token-test",
+            role=UserRole.ADMIN,
+        )
+        db.add_all([department, admin])
+        db.flush()
+        session = ClinicSession(
+            department_id=department.id,
+            display_title="Synthetic concurrent clinic",
+            starts_at=datetime(2027, 1, 4, 3, tzinfo=timezone.utc),
+            ends_at=datetime(2027, 1, 4, 7, tzinfo=timezone.utc),
+            timezone="Asia/Dhaka",
+            location_name="Synthetic Building",
+            status="draft",
+            created_by_id=admin.id,
+            updated_by_id=admin.id,
+        )
+        db.add(session)
+        db.flush()
+        db.add(ClinicSessionEvent(
+            clinic_session_id=session.id,
+            actor_id=admin.id,
+            action="created",
+            revision=1,
+            after_json={"status": "draft", "revision": 1},
+        ))
+        session_id = session.id
+        token = create_access_token(admin.id)
+        db.commit()
+
+    start = Barrier(2)
+
+    def update(note):
+        start.wait(timeout=10)
+        with TestClient(app) as client:
+            return client.patch(
+                f"/api/clinic-sessions/admin/{session_id}",
+                headers={"Authorization": f"Bearer {token}"},
+                json={"expected_revision": 1, "public_note": note},
+            )
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        responses = list(pool.map(update, ("Synthetic update A", "Synthetic update B")))
+
+    assert sorted(response.status_code for response in responses) == [200, 409]
+    stale = next(response for response in responses if response.status_code == 409)
+    assert stale.json()["detail"]["current_revision"] == 2
+    with sessions() as db:
+        current = db.query(ClinicSession).filter_by(id=session_id).one()
+        assert current.revision == 2
+        assert current.public_note in {"Synthetic update A", "Synthetic update B"}
+        assert db.query(ClinicSessionEvent).filter_by(clinic_session_id=session_id).count() == 2
+        assert db.query(AuditLog).filter_by(entity_type="ClinicSession", action="clinic_session.updated").count() == 1

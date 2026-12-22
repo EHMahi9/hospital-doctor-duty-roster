@@ -102,11 +102,14 @@ The schema must represent only independently managed clinic sessions and must no
 - Remaining policy and operational gates include official public fields and names, timezone, language, service/session source of truth, overlap policy, schedule owner, escalation, retention, cancellation wording, privacy approval and launch authorization. The current UI is English-only. No live session data was entered. No deployment occurred.
 - Rate limiting is only configured in the included frontend Nginx. Direct public backend exposure must remain blocked. Monitoring, backup ownership and provider-native recovery are not verified by this local implementation.
 
-## M7 final local verification
+## M7 independent audit and regression verification
 
-- Backend full suite: `47 passed, 6 skipped` on SQLite.
-- Focused PostgreSQL 16 suite for schema, admin/public APIs and migrations: `10 passed` using a disposable local container that was stopped after the run.
-- Frontend: `npm run lint`, `npm run typecheck` and `npm run build` passed. Vite reports the repository's existing stale Browserslist data notice.
-- Chrome: combined anonymous patient page and synthetic admin draft/preview/publish suite passed, `3 passed`, at 390px and 1440px checks. Patient screenshots are available at `frontend/test-results/phase09-clinic-schedule-desktop.png` and `frontend/test-results/phase09-clinic-schedule-mobile.png`.
-- Nginx config syntax check passed. `git diff --check` passed at the last review.
-- This is a local implementation handoff, not production readiness approval. Keep the feature flag off. Do not seed real clinic times or expose the anonymous endpoint until the hospital policy decisions are signed off and an approved operational owner exists.
+- Independent review found and fixed separate pagination for cancellation notices, where the patient page previously could not load cancellation-only overflow without requesting or duplicating the session page. Cancellation search now uses the same bounded public criteria as sessions.
+- Independent review found and fixed an Nginx trailing-slash path variant that did not match the exact-path rate-limit location. The rate-limit location now accepts the canonical path with or without a trailing slash.
+- Added a PostgreSQL-only concurrent clinic-session update regression. It verifies one successful compare-and-swap, one stale-revision conflict, a single revision bump, and single event/audit records.
+- SQLite full backend suite: `47 passed, 7 skipped`.
+- PostgreSQL 16 full backend suite: `54 passed` using a disposable local container, removed after verification.
+- Frontend: `npm run lint`, `npm run typecheck` and `npm run build` passed. Build reports the existing stale Browserslist database notice.
+- Chrome: patient and admin E2E suite passed, `4 passed`, including mobile/desktop overflow, disabled-service state, admin draft/preview/publish, and independent cancellation pagination. Synthetic screenshots remain at `frontend/test-results/phase09-clinic-schedule-desktop.png` and `frontend/test-results/phase09-clinic-schedule-mobile.png`.
+- Nginx config syntax check and `git diff --check` passed.
+- This remains a local implementation handoff, not production readiness approval. Keep the feature flag off. Do not seed real clinic times or expose the anonymous endpoint until hospital policy decisions are signed off and an operational owner is approved.

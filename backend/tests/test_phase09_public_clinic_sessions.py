@@ -11,7 +11,7 @@ def _seed(sessions):
         db.add(department)
         db.flush()
         rows = []
-        for index, status in enumerate(("published", "draft", "cancelled", "cancelled")):
+        for index, status in enumerate(("published", "draft", "cancelled", "cancelled", "cancelled")):
             row = ClinicSession(
                 department_id=department.id,
                 display_title=f"Synthetic public clinic {index}",
@@ -21,7 +21,7 @@ def _seed(sessions):
                 location_name="Synthetic Public Building, Room 2",
                 status=status,
                 public_note=("Synthetic closure notice" if status == "cancelled" else "Synthetic public information"),
-                published_at=(start - timedelta(days=1) if status == "cancelled" and index == 2 else None),
+                published_at=(start - timedelta(days=1) if status == "cancelled" and index in {2, 4} else None),
             )
             db.add(row)
             rows.append(row)
@@ -61,6 +61,33 @@ def test_public_schedule_is_disabled_by_default_and_has_strict_projection(api_en
     assert len(payload["cancellations"]) == 1
     assert payload["cancellations"][0]["public_notice"] == "Synthetic closure notice"
     assert payload["cancellations"][0]["status"] == "cancelled"
+    assert payload["cancellations_next_offset"] == 1
+
+    more_cancellations = client.get(
+        "/api/public/clinic-sessions",
+        params={
+            "starts_after": (start - timedelta(hours=1)).isoformat(),
+            "starts_before": (start + timedelta(days=1)).isoformat(),
+            "q": "public building",
+            "limit": 1,
+            "cancellation_offset": 1,
+        },
+    )
+    assert more_cancellations.status_code == 200
+    assert len(more_cancellations.json()["cancellations"]) == 1
+    assert more_cancellations.json()["cancellations_next_offset"] is None
+
+    unrelated_search = client.get(
+        "/api/public/clinic-sessions",
+        params={
+            "starts_after": (start - timedelta(hours=1)).isoformat(),
+            "starts_before": (start + timedelta(days=1)).isoformat(),
+            "q": "neurology only",
+        },
+    )
+    assert unrelated_search.status_code == 200
+    assert unrelated_search.json()["sessions"] == []
+    assert unrelated_search.json()["cancellations"] == []
 
 
 def test_public_range_is_bounded_and_search_does_not_match_unpublished(api_env, monkeypatch):

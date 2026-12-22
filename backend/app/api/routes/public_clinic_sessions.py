@@ -29,6 +29,7 @@ def public_clinic_sessions(
     q: str | None = Query(default=None, min_length=1, max_length=80),
     limit: int = Query(default=50, ge=1, le=100),
     offset: int = Query(default=0, ge=0, le=10000),
+    cancellation_offset: int = Query(default=0, ge=0, le=10000),
     db: Session = Depends(get_db),
 ):
     if not settings.enable_public_clinic_schedule:
@@ -64,21 +65,32 @@ def public_clinic_sessions(
         .limit(limit + 1)
         .all()
     )
-    cancellation_rows = (
-        db.query(ClinicSession)
-        .filter(
-            ClinicSession.status == "cancelled",
-            ClinicSession.published_at.is_not(None),
-            ClinicSession.public_note.is_not(None),
-            ClinicSession.starts_at >= lower,
-            ClinicSession.starts_at < upper,
+    cancellation_query = db.query(ClinicSession).filter(
+        ClinicSession.status == "cancelled",
+        ClinicSession.published_at.is_not(None),
+        ClinicSession.public_note.is_not(None),
+        ClinicSession.starts_at >= lower,
+        ClinicSession.starts_at < upper,
+    )
+    if q:
+        pattern = f"%{q.strip()}%"
+        cancellation_query = cancellation_query.filter(
+            or_(
+                ClinicSession.display_title.ilike(pattern),
+                ClinicSession.location_name.ilike(pattern),
+                ClinicSession.public_note.ilike(pattern),
+            )
         )
-        .order_by(ClinicSession.starts_at.asc(), ClinicSession.id.asc())
-        .limit(limit)
+    cancellation_rows = (
+        cancellation_query.order_by(ClinicSession.starts_at.asc(), ClinicSession.id.asc())
+        .offset(cancellation_offset)
+        .limit(limit + 1)
         .all()
     )
     has_more = len(rows) > limit
+    has_more_cancellations = len(cancellation_rows) > limit
     rows = rows[:limit]
+    cancellation_rows = cancellation_rows[:limit]
     last_updated = max((row.updated_at for row in [*rows, *cancellation_rows]), default=now)
     if last_updated.tzinfo is None:
         last_updated = last_updated.replace(tzinfo=timezone.utc)
@@ -124,6 +136,7 @@ def public_clinic_sessions(
         "generated_at": now,
         "last_updated": last_updated.astimezone(timezone.utc),
         "next_offset": offset + limit if has_more else None,
+        "cancellations_next_offset": cancellation_offset + limit if has_more_cancellations else None,
         "sessions": sessions,
         "cancellations": cancellations,
     }

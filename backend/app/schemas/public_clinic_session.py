@@ -33,5 +33,6 @@ class PublicClinicSessionList(BaseModel):
     generated_at: datetime
     last_updated: datetime
     next_offset: int | None
+    cancellations_next_offset: int | None
     sessions: list[PublicClinicSessionRead]
     cancellations: list[PublicClinicCancellationRead]
