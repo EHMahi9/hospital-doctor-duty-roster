@@ -68,6 +68,12 @@ def validate_settings() -> None:
         raise RuntimeError("Wildcard origins are disabled.")
     if settings.allow_public_registration:
         raise RuntimeError("Public registration must be disabled in production.")
+    # The isolated demo is served through its own same-origin Nginx proxy and
+    # intentionally has no browser CORS allowlist.
+    if settings.environment == "demo":
+        if settings.backend_cors_origin_regex or settings.smtp_host:
+            raise RuntimeError("The portfolio demo must use same-origin access with SMTP disabled.")
+        return
     origins=settings.backend_cors_origins_list
     if not origins or any(urlsplit(origin).scheme!="https" or not urlsplit(origin).hostname or urlsplit(origin).path for origin in origins):
         raise RuntimeError("Production CORS requires exact HTTPS origins.")
