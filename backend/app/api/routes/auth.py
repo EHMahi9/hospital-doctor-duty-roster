@@ -1,17 +1,42 @@
+import hashlib
+import secrets
+from datetime import datetime, timedelta, timezone
+
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, require_roles
 from app.core.config import settings
 from app.core.security import create_access_token, get_password_hash, verify_password
+from app.db.base import utcnow
 from app.db.session import get_db
 from app.models.doctor import Doctor
 from app.models.enums import UserRole
+from app.models.invitation import Invitation
 from app.models.user import User
-from app.schemas.auth import LoginRequest, RegisterRequest, TokenResponse, TokenUser, UserCreate, UserRead
+from app.schemas.auth import (
+    AcceptInvitationRequest,
+    InvitationCreate,
+    InvitationRead,
+    LoginRequest,
+    TokenResponse,
+    TokenUser,
+    UserCreate,
+    UserRead,
+)
 from app.services.audit_service import write_audit_log
 
 router = APIRouter()
+
+
+def _as_utc(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
+def _hash_token(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
 @router.post("/login", response_model=TokenResponse)
@@ -39,51 +64,145 @@ def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)
     )
 
 
-@router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
-def register(payload: RegisterRequest, request: Request, db: Session = Depends(get_db)) -> TokenResponse:
-    if not settings.allow_public_registration:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Public registration is disabled.")
+@router.post("/register")
+def register() -> None:
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="Public registration is disabled. Use an invitation from a hospital administrator.",
+    )
 
-    existing = db.query(User).filter(User.email == payload.email).one_or_none()
-    if existing:
+
+@router.post("/invitations", response_model=InvitationRead, status_code=status.HTTP_201_CREATED)
+def create_invitation(
+    payload: InvitationCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles(UserRole.SUPER_ADMIN, UserRole.ADMIN)),
+) -> dict:
+    if current_user.role != UserRole.SUPER_ADMIN and payload.role in {UserRole.SUPER_ADMIN, UserRole.ADMIN}:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only super admins can invite admin or super admin accounts.",
+        )
+    if db.query(User).filter(User.email == payload.email).one_or_none():
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="A user with this email already exists.")
+    pending_rows = (
+        db.query(Invitation)
+        .filter(Invitation.email == payload.email, Invitation.used_at.is_(None))
+        .all()
+    )
+    pending = next((row for row in pending_rows if _as_utc(row.expires_at) > utcnow()), None)
+    if pending:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="An active invitation already exists for this email.")
+
+    doctor: Doctor | None = None
+    if payload.role == UserRole.DOCTOR:
+        if payload.doctor_id is None:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="doctor_id is required for doctor invitations.")
+        doctor = db.query(Doctor).filter(Doctor.id == payload.doctor_id).one_or_none()
+        if not doctor:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Doctor not found.")
+        if not doctor.is_active:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Inactive doctors cannot be invited.")
+        if doctor.email.lower() != payload.email.lower():
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Invitation email must match the doctor profile email.",
+            )
+        if doctor.user_id is not None:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Doctor already has a linked user account.")
+        existing_link = (
+            db.query(Invitation)
+            .filter(Invitation.doctor_id == doctor.id, Invitation.used_at.is_(None))
+            .one_or_none()
+        )
+        if existing_link:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Doctor already has a pending invitation.")
+    elif payload.doctor_id is not None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="doctor_id can only be set for doctor invitations.",
+        )
+
+    raw_token = secrets.token_urlsafe(32)
+    invitation = Invitation(
+        email=payload.email,
+        role=payload.role,
+        doctor_id=doctor.id if doctor else None,
+        token_hash=_hash_token(raw_token),
+        expires_at=utcnow() + timedelta(hours=payload.expires_hours),
+        created_by_id=current_user.id,
+    )
+    db.add(invitation)
+    db.flush()
+    write_audit_log(
+        db,
+        actor=current_user,
+        action="auth.invite",
+        entity_type="Invitation",
+        entity_id=invitation.id,
+        metadata={"email": invitation.email, "role": invitation.role.value, "expires_at": invitation.expires_at.isoformat()},
+    )
+    db.commit()
+    db.refresh(invitation)
+    return {
+        "id": invitation.id,
+        "email": invitation.email,
+        "role": invitation.role,
+        "doctor_id": invitation.doctor_id,
+        "expires_at": invitation.expires_at,
+        "used_at": invitation.used_at,
+        "created_at": invitation.created_at,
+        "invite_token": raw_token,
+    }
+
+
+@router.post("/accept-invitation", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
+def accept_invitation(
+    payload: AcceptInvitationRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+) -> TokenResponse:
+    invitation = (
+        db.query(Invitation)
+        .filter(Invitation.token_hash == _hash_token(payload.token))
+        .with_for_update()
+        .one_or_none()
+    )
+    if not invitation or invitation.used_at is not None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invitation is invalid or has already been used.")
+    if _as_utc(invitation.expires_at) <= utcnow():
+        raise HTTPException(status_code=status.HTTP_410_GONE, detail="Invitation has expired. Ask an administrator for a new one.")
+    if db.query(User).filter(User.email == invitation.email).one_or_none():
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="A user with this email already exists.")
 
-    role = UserRole.STAFF
     doctor: Doctor | None = None
-    full_name = payload.full_name
-
-    if payload.account_type == "doctor":
-        doctor = db.query(Doctor).filter(Doctor.email == payload.email).one_or_none()
-        if not doctor:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Doctor profile not found. Ask an admin to add this doctor first.",
-            )
-        if doctor.user_id:
-            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This doctor already has a user account.")
-        role = UserRole.DOCTOR
+    if invitation.role == UserRole.DOCTOR:
+        doctor = db.query(Doctor).filter(Doctor.id == invitation.doctor_id).one_or_none()
+        if not doctor or not doctor.is_active or doctor.user_id is not None:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Doctor profile is unavailable for linking.")
         full_name = doctor.name
+    else:
+        full_name = payload.full_name or invitation.email.split("@")[0]
 
     user = User(
-        email=payload.email,
+        email=invitation.email,
         full_name=full_name,
         hashed_password=get_password_hash(payload.password),
-        role=role,
+        role=invitation.role,
         is_active=True,
     )
     db.add(user)
     db.flush()
-
     if doctor:
         doctor.user_id = user.id
-
+    invitation.used_at = utcnow()
     write_audit_log(
         db,
-        actor=None,
-        action="auth.register",
-        entity_type="User",
-        entity_id=user.id,
-        metadata={"role": role.value},
+        actor=user,
+        action="auth.accept_invitation",
+        entity_type="Invitation",
+        entity_id=invitation.id,
+        metadata={"role": user.role.value},
         ip_address=request.client.host if request.client else None,
     )
     db.commit()
@@ -97,6 +216,27 @@ def register(payload: RegisterRequest, request: Request, db: Session = Depends(g
     )
 
 
+@router.get("/invitations", response_model=list[InvitationRead])
+def list_invitations(
+    db: Session = Depends(get_db),
+    _: User = Depends(require_roles(UserRole.SUPER_ADMIN, UserRole.ADMIN)),
+) -> list[dict]:
+    rows = db.query(Invitation).order_by(Invitation.created_at.desc()).limit(100).all()
+    return [
+        {
+            "id": row.id,
+            "email": row.email,
+            "role": row.role,
+            "doctor_id": row.doctor_id,
+            "expires_at": row.expires_at,
+            "used_at": row.used_at,
+            "created_at": row.created_at,
+            "invite_token": None,
+        }
+        for row in rows
+    ]
+
+
 @router.get("/me", response_model=UserRead)
 def me(current_user: User = Depends(get_current_user)) -> User:
     return current_user
@@ -108,8 +248,11 @@ def create_user(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles(UserRole.SUPER_ADMIN, UserRole.ADMIN)),
 ) -> User:
-    if payload.role == UserRole.SUPER_ADMIN and current_user.role != UserRole.SUPER_ADMIN:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only super admins can create super admins.")
+    if payload.role in {UserRole.SUPER_ADMIN, UserRole.ADMIN} and current_user.role != UserRole.SUPER_ADMIN:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only super admins can create admin or super admin accounts.",
+        )
     existing = db.query(User).filter(User.email == payload.email).one_or_none()
     if existing:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="A user with this email already exists.")

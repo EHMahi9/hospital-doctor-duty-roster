@@ -1,0 +1,47 @@
+name: dutyroster-portfolio
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: roster_portfolio_demo
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DEMO_ROOT_PASSWORD:?Use deploy/start-demo.sh}
+      DEMO_DB_PASSWORD: ${DEMO_DB_PASSWORD:?Use deploy/start-demo.sh}
+    volumes:
+      - ./demo-db.sql:/docker-entrypoint-initdb.d/10-demo.sql:ro
+    tmpfs:
+      - /var/lib/postgresql/data:size=768m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U portfolio -d roster_portfolio_demo"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  backend:
+    build: ../backend
+    environment:
+      DATABASE_URL: postgresql+psycopg://portfolio:${DEMO_DB_PASSWORD}@postgres/roster_portfolio_demo
+      ENVIRONMENT: demo
+      SECRET_KEY: ${DEMO_SECRET:?Use deploy/start-demo.sh}
+      BACKEND_CORS_ORIGINS: ""
+      ACCESS_TOKEN_EXPIRE_MINUTES: 30
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready')"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+  web:
+    build:
+      context: ../frontend
+      args:
+        VITE_DEMO_MODE: "true"
+    ports:
+      - "127.0.0.1:${DEMO_PORT:-8086}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+networks:
+  default:
+    driver: bridge

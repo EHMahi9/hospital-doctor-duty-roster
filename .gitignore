@@ -11,3 +11,6 @@ dist/
 *.log
 postgres_data/
 demos/
+
+/deploy/*.env
+/deploy/*.secret

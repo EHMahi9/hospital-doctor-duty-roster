@@ -1,12 +1,6 @@
 from datetime import date
 
-import pytest
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-
-from app.core.config import settings
 from app.core.security import get_password_hash
-from app.db.base import Base
 from app.models.department import Department
 from app.models.doctor import Doctor
 from app.models.enums import LeaveStatus, LeaveType, PreferredShift, UserRole
@@ -15,24 +9,12 @@ from app.models.user import User
 from app.services.roster_scheduler import RosterScheduler
 
 
-@pytest.fixture()
-def db_session():
-    engine = create_engine("sqlite:///:memory:")
-    TestingSession = sessionmaker(bind=engine)
-    Base.metadata.create_all(bind=engine)
-    db = TestingSession()
-    try:
-        yield db
-    finally:
-        db.close()
-
-
 def seed_minimum(db):
     department = Department(name="Emergency", code="EMR")
     admin = User(
         email="admin@test.local",
         full_name="Admin",
-        hashed_password=get_password_hash(settings.default_admin_password),
+        hashed_password=get_password_hash("TestAdmin@12345"),
         role=UserRole.ADMIN,
     )
     db.add_all([department, admin])
@@ -41,7 +23,7 @@ def seed_minimum(db):
         user = User(
             email=f"doctor{index}@test.local",
             full_name=f"Doctor {index}",
-            hashed_password=get_password_hash("Doctor@123"),
+            hashed_password=get_password_hash("TestDoctor@12345"),
             role=UserRole.DOCTOR,
         )
         db.add(user)

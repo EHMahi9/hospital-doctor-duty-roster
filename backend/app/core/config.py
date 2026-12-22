@@ -1,5 +1,7 @@
 from functools import lru_cache
 
+from urllib.parse import urlsplit
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -12,16 +14,17 @@ class Settings(BaseSettings):
     environment: str = "development"
     api_prefix: str = "/api"
     database_url: str = "postgresql+psycopg://roster:roster@localhost:5432/roster_db"
-    secret_key: str = "change-me-in-production"
+    secret_key: str = ""
     algorithm: str = "HS256"
     access_token_expire_minutes: int = 60 * 12
     backend_cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
-    backend_cors_origin_regex: str = r"https://.*\.vercel\.app"
-    first_super_admin_email: str = "goodmorning1293@gmail.com"
-    first_super_admin_password: str = "Mahi1234@"
-    default_admin_email: str = "vaibongo20@gmail.com"
-    default_admin_password: str = "Mahi12345@@"
-    allow_public_registration: bool = True
+    backend_cors_origin_regex: str = ""
+    first_super_admin_email: str | None = None
+    first_super_admin_password: str | None = None
+    default_admin_email: str | None = None
+    default_admin_password: str | None = None
+    allow_public_registration: bool = False
+    invitation_expire_hours: int = 72
     smtp_host: str | None = None
     smtp_port: int = 587
     smtp_username: str | None = None
@@ -46,6 +49,32 @@ class Settings(BaseSettings):
         if self.database_url.startswith("postgresql://"):
             return self.database_url.replace("postgresql://", "postgresql+psycopg://", 1)
         return self.database_url
+
+
+def validate_settings() -> None:
+    if settings.environment not in {"development","test","production","demo"}:
+        raise RuntimeError("Invalid ENVIRONMENT.")
+    if settings.environment == "test":
+        return
+    if settings.environment == "development":
+        if settings.allow_public_registration or "*" in settings.backend_cors_origins:
+            raise RuntimeError("Local development cannot enable public registration or wildcard CORS.")
+        return
+    if len(settings.secret_key or "") < 32 or settings.secret_key in {"change-me-in-production", "secret"}:
+        raise RuntimeError("SECRET_KEY must be set to a strong random value in production.")
+    if not 1 <= settings.access_token_expire_minutes <= 720:
+        raise RuntimeError("Set a token lifetime between 1 and 720 minutes.")
+    if "*" in settings.backend_cors_origins:
+        raise RuntimeError("Wildcard origins are disabled.")
+    if settings.allow_public_registration:
+        raise RuntimeError("Public registration must be disabled in production.")
+    origins=settings.backend_cors_origins_list
+    if not origins or any(urlsplit(origin).scheme!="https" or not urlsplit(origin).hostname or urlsplit(origin).path for origin in origins):
+        raise RuntimeError("Production CORS requires exact HTTPS origins.")
+    if settings.smtp_port < 1 or settings.smtp_port > 65535:
+        raise RuntimeError("SMTP_PORT must be a valid TCP port.")
+    if settings.backend_cors_origin_regex:
+        raise RuntimeError("BACKEND_CORS_ORIGIN_REGEX must be empty in production; list approved origins explicitly.")
 
 
 @lru_cache

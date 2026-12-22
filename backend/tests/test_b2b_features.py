@@ -2,12 +2,8 @@ from datetime import date
 from pathlib import Path
 
 from openpyxl import load_workbook
-import pytest
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
 
 from app.core.security import get_password_hash
-from app.db.base import Base
 from app.models.department import Department
 from app.models.doctor import Doctor
 from app.models.enums import DutyType, LeaveStatus, LeaveType, PreferredShift, UserRole
@@ -16,18 +12,6 @@ from app.models.user import User
 from app.services.export_service import export_roster_pdf, export_roster_xlsx, format_whatsapp_digest
 from app.services.roster_scheduler import RosterScheduler
 from scripts.provision_clinic_demo import build_shadow_demo
-
-
-@pytest.fixture()
-def db_session():
-    engine = create_engine("sqlite:///:memory:")
-    TestingSession = sessionmaker(bind=engine)
-    Base.metadata.create_all(bind=engine)
-    db = TestingSession()
-    try:
-        yield db
-    finally:
-        db.close()
 
 
 def _seed_hospital(db):
@@ -45,7 +29,7 @@ def _seed_hospital(db):
         user = User(
             email=f"doc{index}@b2b.local",
             full_name=f"Dr. Test {index}",
-            hashed_password=get_password_hash("Doctor@123"),
+            hashed_password=get_password_hash("TestDoctor@12345"),
             role=UserRole.DOCTOR,
         )
         db.add(user)

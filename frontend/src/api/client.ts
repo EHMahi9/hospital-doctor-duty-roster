@@ -1,6 +1,7 @@
 import axios from "axios";
 
 import { useAuthStore } from "@/store/authStore";
+import type { RosterConflict } from "@/types/api";
 import { useServerStore } from "@/store/serverStore";
 
 export const api = axios.create({
@@ -56,25 +57,71 @@ api.interceptors.response.use(
   }
 );
 
-export function errorMessage(error: unknown) {
-  if (axios.isAxiosError(error)) {
-    if (error.code === "ECONNABORTED") {
-      return "The server took too long to respond. The free tier backend may still be waking up — please refresh in a moment.";
-    }
-    if (error.code === "ERR_NETWORK" || error.message === "Network Error") {
-      return "Cannot reach the backend API. If the server is in sleep mode, it will take 20–40 seconds to wake up.";
-    }
-    const detail = error.response?.data?.detail;
-    if (Array.isArray(detail)) {
-      return detail.map((item) => item.message ?? JSON.stringify(item)).join(", ");
-    }
-    if (typeof detail === "string") {
-      return detail;
-    }
-    if (detail) {
-      return JSON.stringify(detail);
-    }
-    return error.message;
+export interface ApiErrorInfo {
+  message: string;
+  code?: string;
+  conflicts: RosterConflict[];
+  affectedDuties: Array<Record<string, unknown>>;
+  currentRevisions: Record<string, number>;
+}
+
+export function apiErrorInfo(error: unknown): ApiErrorInfo {
+  if (!axios.isAxiosError(error)) {
+    return { message: "Unexpected error. Please try again.", conflicts: [], affectedDuties: [], currentRevisions: {} };
   }
-  return "Unexpected error. Please try again.";
+  if (error.code === "ECONNABORTED") {
+    return {
+      message: "The server took too long to respond. The free tier backend may still be waking up — please refresh in a moment.",
+      conflicts: [],
+      affectedDuties: [],
+      currentRevisions: {}
+    };
+  }
+  if (error.code === "ERR_NETWORK" || error.message === "Network Error") {
+    return {
+      message: "Cannot reach the backend API. If the server is in sleep mode, it will take 20–40 seconds to wake up.",
+      conflicts: [],
+      affectedDuties: [],
+      currentRevisions: {}
+    };
+  }
+  const detail = error.response?.data?.detail;
+  if (Array.isArray(detail)) {
+    const conflicts = detail.filter((item): item is RosterConflict => Boolean(item && typeof item === "object" && "code" in item));
+    const message = detail
+      .map((item) => (item && typeof item === "object" && "message" in item ? String(item.message) : JSON.stringify(item)))
+      .join(", ");
+    return { message: message || error.message, conflicts, affectedDuties: [], currentRevisions: {} };
+  }
+  if (typeof detail === "string") {
+    return { message: detail, conflicts: [], affectedDuties: [], currentRevisions: {} };
+  }
+  if (detail && typeof detail === "object") {
+    const obj = detail as Record<string, unknown>;
+    const conflicts = Array.isArray(obj.conflicts) ? (obj.conflicts as RosterConflict[]) : [];
+    const affectedDuties = Array.isArray(obj.affected_duties) ? (obj.affected_duties as Array<Record<string, unknown>>) : [];
+    const currentRevisions =
+      obj.current_revisions && typeof obj.current_revisions === "object"
+        ? (obj.current_revisions as Record<string, number>)
+        : {};
+    let message = typeof obj.message === "string" ? obj.message : "";
+    if (!message && conflicts.length) {
+      message = conflicts.map((item) => item.message).join(", ");
+    }
+    if (!message && affectedDuties.length) {
+      message = `${affectedDuties.length} affected duty(s) require reassignment first.`;
+    }
+    return {
+      message: message || JSON.stringify(detail),
+      code: typeof obj.code === "string" ? obj.code : undefined,
+      conflicts,
+      affectedDuties,
+      currentRevisions
+    };
+  }
+  return { message: error.message, conflicts: [], affectedDuties: [], currentRevisions: {} };
+}
+
+export function errorMessage(error: unknown) {
+  return apiErrorInfo(error).message;
 }

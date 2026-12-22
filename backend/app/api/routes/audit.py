@@ -17,7 +17,7 @@ def audit_logs(
     entity_type: str | None = None,
     limit: int = Query(100, ge=1, le=500),
     db: Session = Depends(get_db),
-    _: User = Depends(require_roles(UserRole.SUPER_ADMIN, UserRole.ADMIN)),
+    _: User = Depends(require_roles(UserRole.SUPER_ADMIN)),
 ) -> list[AuditLog]:
     query = db.query(AuditLog)
     if action:

@@ -1,5 +1,6 @@
 import { api } from "@/api/client";
 import type {
+  AcceptInvitationPayload,
   BalanceLedger,
   DashboardOverview,
   Department,
@@ -7,13 +8,26 @@ import type {
   DoctorCreatePayload,
   DutyAssignment,
   DutyType,
+  InvitationPayload,
+  InvitationResponse,
   LeaveRequest,
   LeaveStatus,
   LoginResponse,
   MonthlySummary,
-  RegisterPayload,
   ReplacementCandidate,
   RosterConflict,
+  RosterEditPayload,
+  RosterEditPreview,
+  RosterEditResponse,
+  RosterDraft,
+  RosterDraftDetail,
+  RosterDraftEditPayload,
+  RosterDraftEditResponse,
+  RosterGenerationImpact,
+  RosterPublicationResponse,
+  RosterRevision,
+  RosterRollbackResponse,
+  RosterVersion,
   WhatsAppDigestResponse
 } from "@/types/api";
 
@@ -22,12 +36,20 @@ export const authApi = {
     const { data } = await api.post<LoginResponse>("/auth/login", { email, password });
     return data;
   },
-  register: async (payload: RegisterPayload) => {
-    const { data } = await api.post<LoginResponse>("/auth/register", payload);
-    return data;
-  },
   me: async () => {
     const { data } = await api.get<LoginResponse["user"]>("/auth/me");
+    return data;
+  },
+  acceptInvitation: async (payload: AcceptInvitationPayload) => {
+    const { data } = await api.post<LoginResponse>("/auth/accept-invitation", payload);
+    return data;
+  },
+  createInvitation: async (payload: InvitationPayload) => {
+    const { data } = await api.post<InvitationResponse>("/auth/invitations", payload);
+    return data;
+  },
+  listInvitations: async () => {
+    const { data } = await api.get<InvitationResponse[]>("/auth/invitations");
     return data;
   }
 };
@@ -41,12 +63,16 @@ export const doctorApi = {
     const { data } = await api.post<Doctor>("/doctors", payload);
     return data;
   },
-  update: async (id: number, payload: Partial<Doctor>) => {
-    const { data } = await api.patch<Doctor>(`/doctors/${id}`, payload);
+  update: async (id: number, payload: Partial<Doctor>, confirmDeactivation = false) => {
+    const { data } = await api.patch<Doctor>(`/doctors/${id}`, payload, {
+      params: confirmDeactivation ? { confirm_deactivation: true } : undefined
+    });
     return data;
   },
-  remove: async (id: number) => {
-    const { data } = await api.delete<{ message: string }>(`/doctors/${id}`);
+  remove: async (id: number, confirmDeactivation = false) => {
+    const { data } = await api.delete<{ message: string }>(`/doctors/${id}`, {
+      params: confirmDeactivation ? { confirm_deactivation: true } : undefined
+    });
     return data;
   },
   departments: async () => {
@@ -64,8 +90,8 @@ export const leaveApi = {
     const { data } = await api.post<LeaveRequest>("/leaves", payload);
     return data;
   },
-  decide: async (id: number, status: Exclude<LeaveStatus, "pending">, review_note?: string, force = false) => {
-    const { data } = await api.patch<LeaveRequest>(`/leaves/${id}/decision`, { status, review_note }, { params: { force } });
+  decide: async (id: number, status: Exclude<LeaveStatus, "pending" | "cancelled">, review_note?: string) => {
+    const { data } = await api.patch<LeaveRequest>(`/leaves/${id}/decision`, { status, review_note });
     return data;
   }
 };
@@ -75,11 +101,61 @@ export const rosterApi = {
     const { data } = await api.get<DutyAssignment[]>("/roster", { params: { month, year, ...params } });
     return data;
   },
+  revision: async (month: number, year: number) => {
+    const { data } = await api.get<RosterRevision>("/roster/revision", { params: { month, year } });
+    return data;
+  },
+  generationImpact: async (month: number, year: number) => {
+    const { data } = await api.get<RosterGenerationImpact>("/roster/generation-impact", { params: { month, year } });
+    return data;
+  },
   generate: async (payload: { month: number; year: number; overwrite: boolean; preserve_manual_overrides: boolean; seed?: number }) => {
     const { data } = await api.post<{ assignments_created: number; conflicts: RosterConflict[] }>("/roster/generate", payload);
     return data;
   },
-  manualOverride: async (payload: { doctor_id: number; duty_date: string; duty_type: DutyType; notes?: string; force?: boolean }) => {
+  listDrafts: async (month: number, year: number) => {
+    const { data } = await api.get<RosterDraft[]>("/roster/drafts", { params: { month, year } });
+    return data;
+  },
+  getDraft: async (draftId: number) => {
+    const { data } = await api.get<RosterDraftDetail>(`/roster/drafts/${draftId}`);
+    return data;
+  },
+  generateDraft: async (payload: { month: number; year: number; preserve_manual_overrides: boolean; seed?: number }) => {
+    const { data } = await api.post<RosterDraftDetail>("/roster/drafts/generate", payload);
+    return data;
+  },
+  validateDraft: async (draftId: number) => {
+    const { data } = await api.post<{ draft: RosterDraft; comparison: RosterDraftDetail["comparison"] }>(
+      `/roster/drafts/${draftId}/validate`
+    );
+    return data;
+  },
+  editDraft: async (draftId: number, payload: RosterDraftEditPayload) => {
+    const { data } = await api.post<RosterDraftEditResponse>(`/roster/drafts/${draftId}/edits`, payload);
+    return data;
+  },
+  publishDraft: async (draftId: number, payload: { expected_revision: number; expected_draft_revision: number; approval_note?: string | null }) => {
+    const { data } = await api.post<RosterPublicationResponse>(`/roster/drafts/${draftId}/publish`, payload);
+    return data;
+  },
+  listVersions: async (month: number, year: number) => {
+    const { data } = await api.get<RosterVersion[]>("/roster/versions", { params: { month, year } });
+    return data;
+  },
+  rollbackVersion: async (versionId: number, payload: { expected_revision?: number | null; reason?: string | null }) => {
+    const { data } = await api.post<RosterRollbackResponse>(`/roster/versions/${versionId}/rollback`, payload);
+    return data;
+  },
+  previewEdit: async (payload: RosterEditPayload) => {
+    const { data } = await api.post<RosterEditPreview>("/roster/edits/preview", payload);
+    return data;
+  },
+  edit: async (payload: RosterEditPayload) => {
+    const { data } = await api.post<RosterEditResponse>("/roster/edits", payload);
+    return data;
+  },
+  manualOverride: async (payload: { doctor_id: number; duty_date: string; duty_type: DutyType; notes?: string }) => {
     const { data } = await api.post<DutyAssignment>("/roster/manual-override", payload);
     return data;
   },

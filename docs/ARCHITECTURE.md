@@ -26,16 +26,23 @@ The React app is an authenticated admin panel:
 
 ```mermaid
 flowchart TD
-  A["Admin requests monthly generation"] --> B["Load active doctors, leaves, existing assignments"]
-  B --> C["Preserve manual overrides if configured"]
-  C --> D["For each date and duty slot"]
-  D --> E["Filter hard constraint blockers"]
-  E --> F["Score eligible doctors by fairness weights"]
-  F --> G["Assign least-loaded best candidate"]
-  G --> H["Persist run, duties, audit log"]
-  H --> I["Refresh balance ledger and summary"]
-  E --> J["Record conflict if no candidate"]
+  A["Admin requests draft generation"] --> B["Capture published revision and snapshot hash"]
+  B --> C["Load active doctors, leaves and adjacent published duties"]
+  C --> D["Preserve manual overrides in separate draft tables"]
+  D --> E["For each date and duty slot"]
+  E --> F["Filter hard constraint blockers and record candidate reasons"]
+  F --> G["Score eligible doctors by fairness weights"]
+  G --> H["Persist draft assignment and audit log"]
+  H --> I["Compare draft with published roster and workload"]
+  E --> J["Record vacant slot and blockers"]
+  I --> K["Admin resolves draft conflicts and validates"]
+  K --> L["Publish revalidates under revision lock"]
+  L --> M["Atomically replace published month rows"]
+  M --> N["Record RosterVersion snapshot, ledger, notifications, audit"]
+  N --> O["Rollback validates historical snapshot and creates new traceable revision"]
 ```
+
+Published `duty_assignments` remain the source of truth for doctors, staff, analytics and exports. Drafts live in `roster_drafts` and `roster_draft_assignments`; publication snapshots live in `roster_versions`. Database migrations are versioned through Alembic (`backend/alembic/versions/`) and applied at startup and via `alembic upgrade head`. `/health` is liveness only; `/ready` checks database connectivity.
 
 ## Security
 

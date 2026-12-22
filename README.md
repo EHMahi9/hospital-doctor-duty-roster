@@ -1,6 +1,10 @@
-# Hospital Doctor Duty Roster Management System
+# DutyRoster · Hospital scheduling
 
-Enterprise-style full-stack roster software for Bangladesh hospitals and clinics. The system includes JWT authentication, role based access control, doctor management, leave approval, smart monthly roster generation, conflict detection, workload analytics, exports, audit logging, and Docker deployment.
+[Portfolio walkthrough](docs/qa/phase06/handoff.md) · [Deployment and rollback](docs/DEPLOYMENT.md)
+
+Run `sh deploy/start-demo.sh` with Docker Compose and OpenSSL, then open [the local portfolio](http://127.0.0.1:8086). Each 30-minute workspace starts with 18 fictional doctors. Try the coordinator, doctor and staff views without entering credentials.
+
+![DutyRoster role chooser](docs/qa/phase06/portfolio.png)
 
 ## Stack
 
@@ -33,7 +37,7 @@ docs/
   POSTGRES_SCHEMA.sql
 ```
 
-## Quick Start With Docker
+## Development with Docker
 
 1. Copy environment variables:
 
@@ -58,7 +62,7 @@ docker compose exec backend python scripts/seed.py
 - Frontend: http://localhost:8080
 - Backend docs: http://localhost:8000/api/docs
 
-## Deployment Split
+## Optional split deployment
 
 - Frontend: Vercel
 - Backend API: Render
@@ -71,9 +75,10 @@ VITE_API_BASE_URL=https://your-render-backend.onrender.com/api
 ```
 
 Use the production example file in `frontend/.env.production.example` as the template.
-Use `FIRST_SUPER_ADMIN_EMAIL`, `FIRST_SUPER_ADMIN_PASSWORD`, `DEFAULT_ADMIN_EMAIL`, and `DEFAULT_ADMIN_PASSWORD` in `.env` to change the default logins.
-Set `ALLOW_PUBLIC_REGISTRATION=true` if staff/doctors should be able to create roster-view accounts.
-For Render, add `BACKEND_CORS_ORIGIN_REGEX=https://.*\.vercel\.app` so the Vercel frontend can talk to the API without CORS errors.
+Startup applies Alembic migrations (`alembic upgrade head`) and creates default departments only. Public self-registration is disabled by default (`ALLOW_PUBLIC_REGISTRATION=false`).
+For production set `ENVIRONMENT=production` and run `python -m scripts.bootstrap_admin` from the backend directory after migration. Reserve sample seed scripts for isolated development databases.
+Staff and doctors join through single-use, expiring invitation links created by an admin or super admin. Doctor invitations link to an existing doctor profile; admins can only invite staff/doctor roles, while super admins can also invite admins.
+For Render, set `BACKEND_CORS_ORIGINS` to the exact HTTPS frontend origin. Leave `BACKEND_CORS_ORIGIN_REGEX` empty.
 
 Render backend setup:
 
@@ -89,15 +94,16 @@ Render backend setup:
 
 Seeded logins:
 
-- Super admin: `goodmorning****@gmail.com` / `**********`
-- Admin: `momenul****@gmail.com` / `********`
-- Sample doctors: use any seeded doctor email / `Doctor@123`
+- Seeding requires explicit `DEFAULT_ADMIN_EMAIL` and `DEFAULT_ADMIN_PASSWORD` environment values; no demo passwords are built into the code.
+- Seeded doctors are created as profiles without portal accounts. Create a doctor invitation to link a login.
+- Do not use shared default passwords for seeded or invited accounts.
 
-Public account access:
+Account access:
 
-- Staff can create an account from the login page and view/export/print the roster only.
-- Doctors can self-register only when their email already exists in Doctor Management and no portal account has been created for that doctor yet.
-- Super admin/admin accounts can manage doctors, leaves, roster generation, manual overrides, analytics, and conflict review.
+- Public sign-up is disabled. Staff and doctors accept a single-use invitation link at `/accept-invitation` (or `/register?token=...`).
+- Staff have a read-only roster view with minimal contact fields.
+- Doctors see only their own published shifts and leave records.
+- Super admin/admin accounts can manage doctors, leaves, roster generation, explicit edits, analytics, and conflict review. Only super admins can review audit history and invite admin accounts.
 
 If the Vercel login page shows a network error, the frontend is usually missing the Render API URL or the backend CORS settings are not deployed yet. Set `VITE_API_BASE_URL` in Vercel, make sure Render has `BACKEND_CORS_ORIGIN_REGEX=https://.*\.vercel\.app`, and redeploy both services.
 
@@ -129,6 +135,18 @@ docker compose up postgres
 
 The backend accepts Neon-style `postgresql://...` URLs and converts them to the installed Psycopg v3 SQLAlchemy driver automatically.
 
+## Roster Draft and Publication Workflow
+
+The Phase 02 publication workflow separates planning from publication:
+
+1. Generate a draft (`POST /api/roster/drafts/generate`) against the current published revision and snapshot. Draft rows are stored in separate tables and never modify published duties.
+2. Review added, changed, retained, removed and vacant slots, workload differences, and blocking reasons with candidate elimination details.
+3. Resolve draft conflicts with explicit draft edits and validate the full draft.
+4. Publish atomically after revalidation under the month revision lock. Publication creates a `RosterVersion` snapshot, queues notifications, refreshes the ledger and is idempotent on retry.
+5. Roll back to a prior reviewed version; rollback revalidates the snapshot and records a new traceable revision.
+
+Doctors and staff continue to see only published assignments. Legacy `/api/roster/generate` calls now create a draft and do not publish immediately.
+
 ## Roster Engine
 
 The scheduler is implemented in `backend/app/services/roster_scheduler.py`. It uses constraint filtering plus weighted fairness priority scoring.
@@ -156,14 +174,40 @@ Fairness inputs:
 # syntax check backend
 python -m compileall backend/app backend/scripts
 
-# run backend tests after installing requirements
+# apply database migrations
 cd backend
-pytest
+alembic upgrade head
 
-# build frontend
+# run backend tests after installing requirements (SQLite)
+DATABASE_URL=sqlite:// pytest
+
+# run the full suite against PostgreSQL (isolated schema per test, includes concurrency and migration regressions)
+DATABASE_URL=postgresql+psycopg://roster:roster@localhost:5432/roster_test pytest
+
+# build and check frontend
 cd frontend
+npm ci
+npm run lint
+npm run typecheck
 npm run build
+
+# browser smoke test (requires a seeded backend and installed Playwright browser)
+E2E_ADMIN_EMAIL=admin@smoke.example.com E2E_ADMIN_PASSWORD='SyntheticAdminPass123!' npm run test:e2e
 ```
+
+## Health and Readiness
+
+- `GET /health` is a liveness probe and does not touch the database.
+- `GET /ready` is a readiness probe and returns `503` when the database is unavailable.
+
+## Database Migrations
+
+Alembic revision history lives in `backend/alembic/versions/`:
+
+- `0001_phase01_baseline` establishes the Phase 01 baseline schema and enum types.
+- `0002_phase02_publication` adds separate draft tables and version snapshots.
+
+See `docs/MIGRATIONS.md` for the schema comparison, UTC timestamp plan, upgrade checks and recovery rehearsal. CI runs pytest on SQLite and PostgreSQL, frontend lint/typecheck/build, and a Playwright browser smoke test (`.github/workflows/ci.yml`).
 
 ## API Documentation
 

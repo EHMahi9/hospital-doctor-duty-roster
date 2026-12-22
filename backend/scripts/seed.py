@@ -7,15 +7,16 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.append(str(ROOT))
 
+from app.core.config import settings
 from app.core.security import get_password_hash
-from app.db.init_db import create_database_schema, ensure_initial_data
+from app.db.init_db import ensure_initial_data
+from app.db.migrations import run_migrations
 from app.db.session import SessionLocal
 from app.models.department import Department
 from app.models.doctor import Doctor
 from app.models.enums import LeaveStatus, LeaveType, PreferredShift, UserRole
 from app.models.leave import LeaveRequest
 from app.models.user import User
-from app.core.config import settings
 from app.services.roster_scheduler import RosterScheduler
 
 SAMPLE_DOCTORS = [
@@ -39,13 +40,20 @@ SAMPLE_DOCTORS = [
 
 
 def upsert_admin(db) -> User:
-    admin = db.query(User).filter(User.email == settings.default_admin_email).one_or_none()
+    email = settings.default_admin_email
+    password = settings.default_admin_password
+    if not email or not password or len(password) < 12:
+        raise RuntimeError(
+            "Seed requires DEFAULT_ADMIN_EMAIL and a DEFAULT_ADMIN_PASSWORD of at least 12 characters. "
+            "Use a disposable database and synthetic credentials."
+        )
+    admin = db.query(User).filter(User.email == email).one_or_none()
     if admin:
         return admin
     admin = User(
-        email=settings.default_admin_email,
+        email=email,
         full_name="Hospital Admin",
-        hashed_password=get_password_hash(settings.default_admin_password),
+        hashed_password=get_password_hash(password),
         role=UserRole.ADMIN,
         is_active=True,
     )
@@ -59,18 +67,9 @@ def seed_doctors(db) -> None:
     for name, email, phone, department_code, designation, max_duty, preferred_shift, off_day in SAMPLE_DOCTORS:
         if db.query(Doctor).filter(Doctor.email == email).one_or_none():
             continue
-        user = User(
-            email=email,
-            full_name=name,
-            hashed_password=get_password_hash("Doctor@123"),
-            role=UserRole.DOCTOR,
-            is_active=True,
-        )
-        db.add(user)
-        db.flush()
+        # Doctor profiles are created without shared login passwords; invite them via /auth/invitations.
         db.add(
             Doctor(
-                user_id=user.id,
                 name=name,
                 email=email,
                 phone=phone,
@@ -106,7 +105,9 @@ def seed_leaves(db) -> None:
 
 
 def main() -> None:
-    create_database_schema()
+    if settings.environment not in {"development","test"}:
+        raise RuntimeError("Synthetic seeding is disabled in hosted environments.")
+    run_migrations()
     db = SessionLocal()
     try:
         ensure_initial_data(db)
@@ -118,8 +119,8 @@ def main() -> None:
         today = date.today()
         result = scheduler.generate_monthly_roster(month=today.month, year=today.year, actor=admin, overwrite=True, seed=202605)
         print(
-            f"Seed complete. Admin login: {settings.default_admin_email} / {settings.default_admin_password}. "
-            f"Doctor login password: Doctor@123. Generated {result['assignments_created']} duties."
+            f"Seed complete for {settings.default_admin_email}. "
+            f"Generated {result['assignments_created']} duties. Invite doctors via the admin API to enable logins."
         )
     finally:
         db.close()

@@ -1,6 +1,7 @@
+import { AuthIntro } from "./AuthIntro";
 import { FormEvent, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
-import { LockKeyhole, Mail, Stethoscope } from "lucide-react";
+import { LockKeyhole, Mail } from "lucide-react";
 import { toast } from "sonner";
 
 import { authApi } from "@/api/endpoints";
@@ -42,25 +43,14 @@ export function LoginPage() {
     <div className="min-h-screen flex flex-col">
       <ServerStatusBanner />
       <main className="flex flex-1 items-center justify-center px-4 py-10">
-        <div className="grid w-full max-w-5xl gap-8 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
-          <section>
-            <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-md bg-primary text-primary-foreground">
-              <Stethoscope className="h-7 w-7" />
-            </div>
-            <p className="mb-3 text-sm font-semibold uppercase tracking-[0.18em] text-primary">Hospital ERP Roster System</p>
-            <h1 className="max-w-2xl text-4xl font-bold tracking-normal text-foreground md:text-6xl">
-              Doctor duty scheduling for high-volume Bangladesh hospitals
-            </h1>
-            <p className="mt-5 max-w-xl text-base leading-7 text-muted-foreground">
-              Secure roster generation, leave controls, workload balancing, audit trails, and export-ready monthly duty plans.
-            </p>
-          </section>
-          <Card className="w-full">
+        <div className="auth-wrap">
+        <AuthIntro />
+        <Card className="w-full">
             <CardHeader>
-              <CardTitle>Secure Login</CardTitle>
+              <p className="auth-kicker">Secure Login</p><CardTitle>Welcome back</CardTitle><p className="text-sm text-muted-foreground">Sign in with your hospital account.</p>
             </CardHeader>
             <CardContent>
-              <form className="space-y-4" autoComplete="off" onSubmit={onSubmit}>
+              <form className="space-y-4" onSubmit={onSubmit}>
                 <div className="space-y-2">
                   <Label htmlFor="email">Email</Label>
                   <div className="relative">
@@ -69,7 +59,7 @@ export function LoginPage() {
                       id="email"
                       name="login-email"
                       type="email"
-                      autoComplete="off"
+                      autoComplete="username"
                       className="pl-9"
                       value={email}
                       onChange={(event) => setEmail(event.target.value)}
@@ -84,7 +74,7 @@ export function LoginPage() {
                       id="password"
                       name="login-password"
                       type="password"
-                      autoComplete="new-password"
+                      autoComplete="current-password"
                       className="pl-9"
                       value={password}
                       onChange={(event) => setPassword(event.target.value)}
@@ -96,9 +86,9 @@ export function LoginPage() {
                 </Button>
               </form>
               <div className="mt-4 text-center text-sm text-muted-foreground">
-                Need roster access?{" "}
+                Have an invitation?{" "}
                 <Link className="font-semibold text-primary hover:text-primary/80" to="/register">
-                  Create account
+                  Accept invitation
                 </Link>
               </div>
             </CardContent>

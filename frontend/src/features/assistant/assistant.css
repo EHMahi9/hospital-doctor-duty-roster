@@ -1,0 +1,210 @@
+.ask-open.tool {
+  width: auto;
+  padding: 0 9px;
+  gap: 5px;
+  color: var(--brand);
+  font-weight: 700;
+  background: var(--wash);
+}
+.assistant {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  font-size: 14px;
+  color: var(--ink);
+  font-weight: 450;
+  line-height: 1.55;
+}
+.assistant small {
+  display: block;
+  font-size: 12px;
+  color: var(--faint);
+}
+.ask-head,
+.ask-controls,
+.ask-item,
+.ask-prompts,
+.ask-bottom form,
+.ask-answer a {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.ask-head {
+  padding: 16px 18px;
+  color: var(--brand);
+}
+.ask-head h2 {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.ask-controls,
+.ask-bottom {
+  padding: 10px 16px 14px;
+  flex-wrap: wrap;
+}
+.assistant :is(input, select, button) {
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 8px;
+  background: var(--panel);
+  min-height: 40px;
+  min-width: 0;
+  color: var(--ink);
+  font-size: 13px;
+}
+.assistant button,
+.ask-answer a {
+  color: var(--brand);
+  font-weight: 700;
+}
+.assistant button:hover {
+  background: var(--wash);
+}
+.assistant button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.ask-controls input,
+.ask-controls select,
+.ask-bottom input {
+  flex: 1 1 auto;
+}
+.ask-history {
+  background: var(--wash);
+  overflow: auto;
+  overscroll-behavior: contain;
+  flex: 1;
+  padding: 16px;
+  overflow-wrap: anywhere;
+  scroll-padding: 16px;
+}
+.ask-intro {
+  padding: 36px 6px;
+  color: var(--faint);
+}
+.ask-intro svg,
+.ask-review svg {
+  color: var(--brand);
+}
+.ask-intro h3 {
+  font-weight: 800;
+  color: var(--ink);
+  margin: 12px 0;
+}
+.ask-intro p,
+.ask-review p {
+  margin: 10px 0;
+}
+.ask-question,
+.ask-answer,
+.ask-review {
+  border-radius: 16px;
+  padding: 14px;
+  background: var(--panel);
+  margin-bottom: 14px;
+  box-shadow: var(--lift);
+}
+.ask-question,
+.assistant .ask-primary,
+.assistant .ask-primary:hover {
+  color: hsl(var(--primary-foreground));
+  background: var(--brand);
+}
+.ask-question {
+  max-width: 86%;
+  width: fit-content;
+  margin-left: auto;
+  border-bottom-right-radius: 3px;
+}
+.ask-answer strong,
+.ask-review strong {
+  display: block;
+  margin: 8px 0;
+}
+.ask-item {
+  border-top: 1px solid var(--line);
+  margin-top: 10px;
+  padding-top: 10px;
+  justify-content: space-between;
+}
+.ask-answer a {
+  margin-top: 14px;
+  width: fit-content;
+}
+.ask-prompts {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ask-bottom form {
+  margin: 10px 0;
+}
+.ask-bottom input {
+  font-size: 16px;
+}
+.ask-bottom small {
+  text-align: center;
+}
+.assistant [role="alert"] {
+  color: hsl(var(--destructive));
+  padding: 8px 16px;
+}
+@media (max-width: 850px) {
+  .ask-open span {
+    display: none;
+  }
+  .ask-open.tool {
+    padding: 7px;
+  }
+  .toolbar > strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 420px) {
+  .ask-controls,
+  .ask-bottom,
+  .ask-history {
+    padding: 10px;
+  }
+  .ask-controls {
+    gap: 5px;
+  }
+  .assistant :is(button, select, input) {
+    padding: 6px;
+  }
+  .ask-prompts button {
+    font-size: 12px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ask-answer,
+  .ask-review {
+    animation: arrive 0.18s ease-out;
+  }
+}
+.ask-review dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--wash);
+  margin: 16px 0;
+}
+.ask-review dt {
+  color: var(--faint);
+}
+.ask-review dd {
+  text-align: right;
+  font-weight: 650;
+}
+.ask-review button {
+  margin-block: 4px;
+}
+.ask-review:focus {
+  outline: none;
+}

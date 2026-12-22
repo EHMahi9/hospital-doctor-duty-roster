@@ -209,8 +209,7 @@ def format_whatsapp_digest(
             lines = []
             for item in assignments:
                 dept = item.doctor.department.name if item.doctor.department else "General"
-                phone = f" ({item.doctor.phone})" if item.doctor.phone else ""
-                lines.append(f"• *{item.duty_type.value}*: {item.doctor.name} [{dept}]{phone}")
+                lines.append(f"• *{item.duty_type.value}*: {item.doctor.name} [{dept}]")
             body = "\n".join(lines) + "\n\n✅ কনফ্লিক্ট-ফ্রি অটো রোস্টার"
     else:
         header = f"*{resolved_clinic}*\nDate: {target_date:%d %b %Y} ({target_date:%A})\n"
@@ -220,8 +219,7 @@ def format_whatsapp_digest(
             lines = []
             for item in assignments:
                 dept = item.doctor.department.name if item.doctor.department else "General"
-                phone = f" ({item.doctor.phone})" if item.doctor.phone else ""
-                lines.append(f"- *{item.duty_type.value}*: {item.doctor.name} [{dept}]{phone}")
+                lines.append(f"- *{item.duty_type.value}*: {item.doctor.name} [{dept}]")
             body = "\n".join(lines)
 
     return {

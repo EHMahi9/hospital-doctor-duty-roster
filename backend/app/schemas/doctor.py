@@ -34,7 +34,7 @@ class DoctorBase(BaseModel):
 
 class DoctorCreate(DoctorBase):
     create_user_account: bool = True
-    initial_password: str = Field(default="Doctor@123", min_length=8)
+    initial_password: str | None = Field(default=None, min_length=8)
 
 
 class DoctorUpdate(BaseModel):

@@ -1,6 +1,7 @@
+import { AuthIntro } from "./AuthIntro";
 import { FormEvent, useState } from "react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
-import { LockKeyhole, Mail, Stethoscope, UserRoundPlus } from "lucide-react";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { KeyRound, LockKeyhole, UserRoundPlus } from "lucide-react";
 import { toast } from "sonner";
 
 import { errorMessage } from "@/api/client";
@@ -9,32 +10,37 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select } from "@/components/ui/select";
 import { useAuthStore } from "@/store/authStore";
-import type { RegisterPayload } from "@/types/api";
 
 export function RegisterPage() {
   const navigate = useNavigate();
-  const { token, setSession } = useAuthStore();
-  const [form, setForm] = useState<RegisterPayload>({
-    full_name: "",
-    email: "",
-    password: "",
-    account_type: "staff"
-  });
+  const [searchParams] = useSearchParams();
+  const { token: sessionToken, setSession } = useAuthStore();
+  const [inviteToken, setInviteToken] = useState(searchParams.get("token") ?? "");
+  const [fullName, setFullName] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
 
-  if (token) {
+  if (sessionToken) {
     return <Navigate to="/" replace />;
   }
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
+    if (password !== confirmPassword) {
+      toast.error("Passwords do not match.");
+      return;
+    }
     setLoading(true);
     try {
-      const response = await authApi.register(form);
+      const response = await authApi.acceptInvitation({
+        token: inviteToken.trim(),
+        password,
+        full_name: fullName.trim() || undefined
+      });
       setSession(response.access_token, response.user);
-      toast.success("Account created successfully");
+      toast.success("Invitation accepted. Welcome aboard.");
       navigate("/");
     } catch (error) {
       toast.error(errorMessage(error));
@@ -45,84 +51,76 @@ export function RegisterPage() {
 
   return (
     <main className="flex min-h-screen items-center justify-center px-4 py-10">
-      <div className="grid w-full max-w-5xl gap-8 lg:grid-cols-[1fr_0.95fr] lg:items-center">
-        <section>
-          <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-md bg-primary text-primary-foreground">
-            <Stethoscope className="h-7 w-7" />
-          </div>
-          <p className="mb-3 text-sm font-semibold uppercase tracking-[0.18em] text-primary">Roster Access</p>
-          <h1 className="max-w-2xl text-4xl font-bold tracking-normal text-foreground md:text-6xl">
-            View monthly hospital duty routines securely
-          </h1>
-          <p className="mt-5 max-w-xl text-base leading-7 text-muted-foreground">
-            Staff can create a view-only roster account. Doctors must use the email already registered in doctor management.
-          </p>
-        </section>
-
+      <div className="auth-wrap">
+        <AuthIntro invite />
         <Card className="w-full">
           <CardHeader>
-            <CardTitle>Create Account</CardTitle>
+            <CardTitle>Accept Invitation</CardTitle>
           </CardHeader>
           <CardContent>
             <form className="space-y-4" autoComplete="off" onSubmit={onSubmit}>
               <div className="space-y-2">
-                <Label htmlFor="full-name">Full name</Label>
+                <Label htmlFor="invite-token">Invitation token</Label>
                 <div className="relative">
-                  <UserRoundPlus className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                  <KeyRound className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                   <Input
-                    id="full-name"
-                    name="register-full-name"
+                    id="invite-token"
+                    name="invite-token"
                     autoComplete="off"
                     className="pl-9"
-                    value={form.full_name}
-                    onChange={(event) => setForm({ ...form, full_name: event.target.value })}
+                    value={inviteToken}
+                    onChange={(event) => setInviteToken(event.target.value)}
                     required
                   />
                 </div>
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="register-email">Email</Label>
+                <Label htmlFor="full-name">Full name (optional for doctor invitations)</Label>
                 <div className="relative">
-                  <Mail className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                  <UserRoundPlus className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                   <Input
-                    id="register-email"
-                    name="register-email"
-                    type="email"
+                    id="full-name"
+                    name="invite-full-name"
                     autoComplete="off"
                     className="pl-9"
-                    value={form.email}
-                    onChange={(event) => setForm({ ...form, email: event.target.value })}
-                    required
+                    value={fullName}
+                    onChange={(event) => setFullName(event.target.value)}
                   />
                 </div>
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
-                  <Label htmlFor="account-type">Account type</Label>
-                  <Select
-                    id="account-type"
-                    value={form.account_type}
-                    onChange={(event) => setForm({ ...form, account_type: event.target.value as RegisterPayload["account_type"] })}
-                  >
-                    <option value="staff">Staff</option>
-                    <option value="doctor">Doctor</option>
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="register-password">Password</Label>
+                  <Label htmlFor="invite-password">Password</Label>
                   <div className="relative">
                     <LockKeyhole className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                     <Input
-                      id="register-password"
-                      name="register-password"
+                      id="invite-password"
+                      name="invite-password"
                       type="password"
                       autoComplete="new-password"
                       className="pl-9"
                       minLength={8}
-                      value={form.password}
-                      onChange={(event) => setForm({ ...form, password: event.target.value })}
+                      value={password}
+                      onChange={(event) => setPassword(event.target.value)}
+                      required
+                    />
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="invite-password-confirm">Confirm password</Label>
+                  <div className="relative">
+                    <LockKeyhole className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      id="invite-password-confirm"
+                      name="invite-password-confirm"
+                      type="password"
+                      autoComplete="new-password"
+                      className="pl-9"
+                      minLength={8}
+                      value={confirmPassword}
+                      onChange={(event) => setConfirmPassword(event.target.value)}
                       required
                     />
                   </div>
@@ -130,7 +128,7 @@ export function RegisterPage() {
               </div>
 
               <Button className="w-full" disabled={loading}>
-                {loading ? "Creating..." : "Create account"}
+                {loading ? "Accepting..." : "Accept invitation"}
               </Button>
             </form>
 

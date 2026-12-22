@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { createJSONStorage, persist } from "zustand/middleware";
 
 import type { User } from "@/types/api";
 
@@ -18,6 +18,9 @@ export const useAuthStore = create<AuthState>()(
       setSession: (token, user) => set({ token, user }),
       logout: () => set({ token: null, user: null })
     }),
-    { name: "hospital-roster-auth" }
+    {
+      name: import.meta.env.VITE_DEMO_MODE==="true"?"dutyroster-demo":"hospital-roster-auth",
+      storage: createJSONStorage(() => window.sessionStorage)
+    }
   )
 );

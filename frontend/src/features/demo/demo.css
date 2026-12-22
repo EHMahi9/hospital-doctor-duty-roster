@@ -1,0 +1,218 @@
+.showcase {
+  max-width: 1160px;
+  margin: auto;
+  padding: clamp(16px, 4vw, 48px);
+  color: var(--ink);
+}
+.showcase header,
+.showcase footer,
+.showcase b,
+.demo-bar {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.showcase header {
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+.showcase header span {
+  margin-left: auto;
+  font-size: 13px;
+  letter-spacing: 0;
+  color: var(--brand);
+  font-weight: 700;
+}
+.showcase-intro {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: linear-gradient(115deg, #0b3045, #105b60);
+  border-radius: 24px;
+  padding: clamp(22px, 4vw, 48px);
+  color: white;
+  margin: 30px 0;
+}
+.showcase-intro small {
+  color: #82ebd5;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  font-size: 11px;
+}
+.showcase-intro h1 {
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  color: white;
+  font-size: clamp(28px, 4.4vw, 52px);
+  line-height: 1.14;
+  margin: 16px 0;
+}
+.showcase-intro p {
+  max-width: 48%;
+  font-size: 16px;
+  color: #d3efef;
+  line-height: 1.6;
+}
+.showcase h2 {
+  font-weight: 750;
+  font-size: 24px;
+  margin-bottom: 6px;
+}
+.showcase > p,
+.showcase footer,
+.persona-grid span {
+  color: var(--faint);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.persona-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin: 18px 0 24px;
+}
+.persona-grid button {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: var(--lift);
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: 12px;
+  padding: 24px;
+  text-align: left;
+}
+.persona-grid button > svg {
+  padding: 11px;
+  border-radius: 14px;
+  background: #d6f6ed;
+  width: 46px;
+  height: 46px;
+  color: #00685c;
+}
+.persona-grid button:nth-child(2) > svg {
+  background: #e3edff;
+  color: #235fc0;
+}
+.persona-grid button:last-child > svg {
+  background: #efe8ff;
+  color: #6139ae;
+}
+.persona-grid button:hover {
+  border-color: var(--brand);
+  box-shadow: 0 8px 18px #17695012;
+}
+.persona-grid strong {
+  font-size: 19px;
+}
+.persona-grid b {
+  margin-top: auto;
+  padding-top: 8px;
+  color: var(--brand);
+  font-size: 14px;
+}
+.showcase footer {
+  font-size: 13px;
+}
+.showcase footer svg {
+  flex: none;
+  color: var(--brand);
+}
+.demo-box {
+  background: var(--wash);
+  color: var(--ink);
+  font-size: 13px;
+  padding: 8px clamp(12px, 2.3vw, 42px);
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.demo-bar select,
+.demo-bar button {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  padding: 6px;
+  border-radius: 8px;
+  min-height: 36px;
+}
+.demo-box summary,
+.demo-box a {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--brand);
+}
+.demo-box details[open] {
+  width: 100%;
+}
+.demo-box a {
+  display: block;
+  margin: 8px 0;
+  text-decoration: underline;
+}
+.demo-box [role="alert"],
+.showcase [role="alert"] {
+  color: hsl(var(--destructive));
+}
+@media (max-width: 760px) {
+  .showcase-intro {
+    padding-bottom: clamp(108px, 31vw, 162px);
+    margin: 18px 0;
+  }
+  .showcase-intro .hospital-art {
+    width: min(78%, 394px);
+  }
+  .showcase-intro p {
+    max-width: 100%;
+    font-size: 14px;
+  }
+  .persona-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .persona-grid button {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    padding: 16px;
+    gap: 6px 14px;
+  }
+  .persona-grid button > svg {
+    grid-row: 1/4;
+  }
+  .persona-grid strong,
+  .persona-grid span,
+  .persona-grid b {
+    grid-column: 2;
+  }
+  .showcase header {
+    font-size: 17px;
+    gap: 6px;
+  }
+  .showcase header span {
+    font-size: 11px;
+  }
+  .demo-box {
+    font-size: 12px;
+    gap: 6px;
+  }
+  .demo-bar {
+    width: 100%;
+    gap: 5px;
+  }
+  .demo-bar select {
+    margin-left: auto;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .persona-grid button {
+    transition:
+      transform 0.16s,
+      border-color 0.16s;
+  }
+  .persona-grid button:hover {
+    transform: translateY(-3px);
+  }
+}

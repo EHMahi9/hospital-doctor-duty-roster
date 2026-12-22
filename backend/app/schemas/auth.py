@@ -43,6 +43,30 @@ class RegisterRequest(BaseModel):
     account_type: Literal["staff", "doctor"] = "staff"
 
 
+class InvitationCreate(BaseModel):
+    email: EmailStr
+    role: UserRole = UserRole.STAFF
+    doctor_id: int | None = None
+    expires_hours: int = Field(default=72, ge=1, le=168)
+
+
+class InvitationRead(BaseModel):
+    id: int
+    email: EmailStr
+    role: UserRole
+    doctor_id: int | None
+    expires_at: datetime
+    used_at: datetime | None
+    created_at: datetime
+    invite_token: str | None = None
+
+
+class AcceptInvitationRequest(BaseModel):
+    token: str = Field(min_length=20)
+    password: str = Field(min_length=8)
+    full_name: str | None = Field(default=None, min_length=2, max_length=160)
+
+
 class UserRead(TokenUser):
     created_at: datetime
 

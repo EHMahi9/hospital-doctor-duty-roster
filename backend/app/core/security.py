@@ -18,6 +18,8 @@ def get_password_hash(password: str) -> str:
 
 
 def create_access_token(subject: str | int, extra_claims: dict[str, Any] | None = None) -> str:
+    if not settings.secret_key:
+        raise RuntimeError("SECRET_KEY is not configured.")
     expire = datetime.now(timezone.utc) + timedelta(minutes=settings.access_token_expire_minutes)
     payload: dict[str, Any] = {"sub": str(subject), "exp": expire}
     if extra_claims:
@@ -26,7 +28,12 @@ def create_access_token(subject: str | int, extra_claims: dict[str, Any] | None 
 
 
 def decode_access_token(token: str) -> dict[str, Any] | None:
+    if not settings.secret_key:
+        raise RuntimeError("SECRET_KEY is not configured.")
     try:
-        return jwt.decode(token, settings.secret_key, algorithms=[settings.algorithm])
+        payload = jwt.decode(token, settings.secret_key, algorithms=[settings.algorithm])
+        if ("visit" in payload) != (settings.environment == "demo"):
+            return None
+        return payload
     except JWTError:
         return None

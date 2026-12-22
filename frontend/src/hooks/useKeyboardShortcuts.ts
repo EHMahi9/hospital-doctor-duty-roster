@@ -5,6 +5,19 @@ type ShortcutMap = Record<string, () => void>;
 export function useKeyboardShortcuts(shortcuts: ShortcutMap) {
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target) {
+        const tagName = target.tagName;
+        if (
+          target.isContentEditable ||
+          tagName === "INPUT" ||
+          tagName === "TEXTAREA" ||
+          tagName === "SELECT" ||
+          target.closest('[role="dialog"], [aria-modal="true"], dialog')
+        ) {
+          return;
+        }
+      }
       const key = [
         event.ctrlKey ? "Ctrl" : "",
         event.metaKey ? "Meta" : "",

@@ -1,0 +1,4 @@
+\getenv demo_password DEMO_DB_PASSWORD
+CREATE ROLE portfolio LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD :'demo_password';
+GRANT CONNECT, CREATE ON DATABASE roster_portfolio_demo TO portfolio;
+GRANT USAGE, CREATE ON SCHEMA public TO portfolio;

@@ -16,6 +16,7 @@ class NotificationRead(BaseModel):
     channel: NotificationChannel
     status: NotificationStatus
     scheduled_at: datetime | None
+    read_at: datetime | None
     sent_at: datetime | None
     created_at: datetime
 

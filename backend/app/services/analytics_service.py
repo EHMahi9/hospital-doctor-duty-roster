@@ -42,6 +42,7 @@ def is_indoor(duty_type: DutyType) -> bool:
 
 def calculate_monthly_summary(db: Session, month: int, year: int) -> dict[str, Any]:
     start, end = month_bounds(month, year)
+    doctors = db.query(Doctor).order_by(Doctor.name.asc()).all()
     assignments = (
         db.query(DutyAssignment)
         .join(Doctor)
@@ -50,6 +51,21 @@ def calculate_monthly_summary(db: Session, month: int, year: int) -> dict[str, A
     )
 
     by_doctor: dict[int, dict[str, Any]] = {}
+    for doctor in doctors:
+        by_doctor[doctor.id] = {
+            "doctor_id": doctor.id,
+            "doctor_name": doctor.name,
+            "department": doctor.department.name if doctor.department else None,
+            "emergency": 0,
+            "indoor": 0,
+            "outdoor": 0,
+            "night": 0,
+            "total": 0,
+            "weighted_workload": 0.0,
+            "max_monthly_duty": doctor.max_monthly_duty,
+            "is_active": doctor.is_active,
+        }
+
     for assignment in assignments:
         doctor = assignment.doctor
         row = by_doctor.setdefault(
@@ -65,6 +81,7 @@ def calculate_monthly_summary(db: Session, month: int, year: int) -> dict[str, A
                 "total": 0,
                 "weighted_workload": 0.0,
                 "max_monthly_duty": doctor.max_monthly_duty,
+                "is_active": doctor.is_active,
             },
         )
         row["total"] += 1
@@ -83,7 +100,8 @@ def calculate_monthly_summary(db: Session, month: int, year: int) -> dict[str, A
     for item in by_doctor.values():
         variance = abs(item["weighted_workload"] - average_workload)
         item["fairness_score"] = round(max(0, 100 - (variance * 12)), 2)
-        item["overtime_hours"] = max(0, item["total"] - item["max_monthly_duty"]) * 8
+        item["excess_duties"] = max(0, item["total"] - item["max_monthly_duty"])
+        item["overtime_hours"] = 0.0
 
     return {
         "month": month,
@@ -93,7 +111,7 @@ def calculate_monthly_summary(db: Session, month: int, year: int) -> dict[str, A
         "indoor_duties": sum(1 for item in assignments if is_indoor(item.duty_type)),
         "outdoor_duties": sum(1 for item in assignments if item.duty_type == DutyType.OUTDOOR),
         "night_duties": sum(1 for item in assignments if item.shift == ShiftType.NIGHT),
-        "overtime_hours": float(sum(row.get("overtime_hours", 0) for row in by_doctor.values())),
+        "overtime_hours": 0.0,
         "by_doctor": sorted(by_doctor.values(), key=lambda row: row["doctor_name"]),
     }
 
@@ -101,6 +119,16 @@ def calculate_monthly_summary(db: Session, month: int, year: int) -> dict[str, A
 def refresh_balance_ledgers(db: Session, month: int, year: int) -> list[BalanceLedger]:
     summary = calculate_monthly_summary(db, month, year)
     ledgers: list[BalanceLedger] = []
+    active_doctor_ids = {row["doctor_id"] for row in summary["by_doctor"]}
+
+    stale_query = db.query(BalanceLedger).filter(
+        BalanceLedger.month == month,
+        BalanceLedger.year == year,
+    )
+    if active_doctor_ids:
+        stale_query = stale_query.filter(BalanceLedger.doctor_id.notin_(active_doctor_ids))
+    for stale in stale_query.all():
+        db.delete(stale)
 
     for row in summary["by_doctor"]:
         ledger = (
@@ -116,16 +144,14 @@ def refresh_balance_ledgers(db: Session, month: int, year: int) -> list[BalanceL
             ledger = BalanceLedger(doctor_id=row["doctor_id"], month=month, year=year)
             db.add(ledger)
 
-        extra_duties = max(0, row["total"] - row["max_monthly_duty"])
-        missed_duties = max(0, row["max_monthly_duty"] - row["total"])
         ledger.emergency_count = row["emergency"]
         ledger.indoor_count = row["indoor"]
         ledger.outdoor_count = row["outdoor"]
         ledger.night_count = row["night"]
         ledger.total_duties = row["total"]
-        ledger.extra_duties = extra_duties
-        ledger.missed_duties = missed_duties
-        ledger.overtime_hours = float(row["overtime_hours"])
+        ledger.extra_duties = max(0, row["total"] - row["max_monthly_duty"])
+        ledger.missed_duties = max(0, row["max_monthly_duty"] - row["total"])
+        ledger.overtime_hours = 0.0
         ledger.fairness_score = float(row["fairness_score"])
         ledger.workload_score = float(row["weighted_workload"])
         ledgers.append(ledger)

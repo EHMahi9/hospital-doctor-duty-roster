@@ -1,3 +1,4 @@
+import { Coverage } from "./Coverage";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
@@ -5,7 +6,7 @@ import interactionPlugin from "@fullcalendar/interaction";
 import { Check, Send, X } from "lucide-react";
 import { toast } from "sonner";
 
-import { errorMessage } from "@/api/client";
+import { apiErrorInfo, errorMessage } from "@/api/client";
 import { doctorApi, leaveApi } from "@/api/endpoints";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Badge } from "@/components/ui/badge";
@@ -78,26 +79,35 @@ export function LeavesPage() {
       toast.success(`Leave ${status}`);
       load();
     } catch (error) {
-      toast.error(errorMessage(error));
+      const info = apiErrorInfo(error);
+      if (info.affectedDuties.length) {
+        const duties = info.affectedDuties
+          .map((item) => `${String(item.duty_date ?? "")} ${String(item.duty_type ?? "")}`.trim())
+          .join(", ");
+        toast.error(`${info.message} Affected duties: ${duties}`);
+      } else {
+        toast.error(info.message);
+      }
     }
   }
 
   return (
     <div>
       <PageHeader
-        eyebrow="Leave Management"
-        title="Leave Applications and Calendar"
+        eyebrow="Availability"
+        title="Leave requests"
         actions={
-          <Select className="w-44" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as LeaveStatus | "")}>
+          <Select aria-label="Leave status" className="w-44" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as LeaveStatus | "")}>
             <option value="">All statuses</option>
             <option value="pending">Pending</option>
             <option value="approved">Approved</option>
+            <option value="cancelled">Cancelled</option>
             <option value="rejected">Rejected</option>
           </Select>
         }
       />
 
-      <section className="grid gap-6 xl:grid-cols-[420px_1fr]">
+      <section className="leaves-layout grid gap-6 xl:grid-cols-[370px_minmax(0,1fr)]">
         <div className="space-y-6">
           <Card>
             <CardHeader>
@@ -106,8 +116,8 @@ export function LeavesPage() {
             <CardContent>
               <form className="space-y-4" onSubmit={submit}>
                 <div className="space-y-2">
-                  <Label>Doctor</Label>
-                  <Select value={form.doctor_id} onChange={(event) => setForm({ ...form, doctor_id: Number(event.target.value) })}>
+                  <Label htmlFor="leaves-doctor">Doctor</Label>
+                  <Select id="leaves-doctor" value={form.doctor_id} onChange={(event) => setForm({ ...form, doctor_id: Number(event.target.value) })}>
                     {doctors.map((doctor) => (
                       <option key={doctor.id} value={doctor.id}>
                         {doctor.name}
@@ -117,12 +127,12 @@ export function LeavesPage() {
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-2">
-                    <Label>Date</Label>
-                    <Input type="date" value={form.leave_date} onChange={(event) => setForm({ ...form, leave_date: event.target.value })} />
+                    <Label htmlFor="leaves-date">Date</Label>
+                    <Input id="leaves-date" type="date" value={form.leave_date} onChange={(event) => setForm({ ...form, leave_date: event.target.value })} />
                   </div>
                   <div className="space-y-2">
-                    <Label>Type</Label>
-                    <Select value={form.leave_type} onChange={(event) => setForm({ ...form, leave_type: event.target.value as LeaveType })}>
+                    <Label htmlFor="leaves-type">Type</Label>
+                    <Select id="leaves-type" value={form.leave_type} onChange={(event) => setForm({ ...form, leave_type: event.target.value as LeaveType })}>
                       <option value="casual">Casual</option>
                       <option value="sick">Sick</option>
                       <option value="earned">Earned</option>
@@ -132,8 +142,8 @@ export function LeavesPage() {
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <Label>Reason</Label>
-                  <Textarea value={form.reason} onChange={(event) => setForm({ ...form, reason: event.target.value })} required />
+                  <Label htmlFor="leaves-reason">Reason</Label>
+                  <Textarea id="leaves-reason" value={form.reason} onChange={(event) => setForm({ ...form, reason: event.target.value })} required />
                 </div>
                 <Button className="w-full">
                   <Send className="h-4 w-4" />
@@ -160,6 +170,7 @@ export function LeavesPage() {
                     </Badge>
                   </div>
                   <p className="mb-3 text-sm text-muted-foreground">{leave.reason}</p>
+                  {leave.status === "pending" && <Coverage leave={leave} reload={load} />}
                   {leave.status === "pending" ? (
                     <div className="flex gap-2">
                       <Button size="sm" onClick={() => decide(leave.id, "approved")}>
@@ -189,7 +200,7 @@ export function LeavesPage() {
               initialView="dayGridMonth"
               height="auto"
               events={events}
-              headerToolbar={{ left: "prev,next today", center: "title", right: "dayGridMonth" }}
+              headerToolbar={{ left: "prev,next today", center: "title", right: "" }}
             />
           </CardContent>
         </Card>

@@ -4,7 +4,7 @@ from typing import Any
 from sqlalchemy import JSON, Boolean, Date, DateTime, Enum, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.db.base import Base
+from app.db.base import Base, utcnow
 from app.models.enums import DutyType, ShiftType, enum_values
 
 
@@ -18,10 +18,27 @@ class RosterRun(Base):
     status: Mapped[str] = mapped_column(String(40), default="completed", nullable=False)
     seed: Mapped[int | None] = mapped_column(Integer, nullable=True)
     summary_json: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
     generated_by = relationship("User")
     assignments = relationship("DutyAssignment", back_populates="roster_run")
+
+
+class RosterRevision(Base):
+    __tablename__ = "roster_revisions"
+    __table_args__ = (UniqueConstraint("month", "year", name="uq_roster_revision_period"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    month: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    year: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    revision: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    updated_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=utcnow,
+        onupdate=utcnow,
+        nullable=False,
+    )
 
 
 class DutyAssignment(Base):
@@ -49,11 +66,11 @@ class DutyAssignment(Base):
     source: Mapped[str] = mapped_column(String(40), default="auto", nullable=False)
     notes: Mapped[str | None] = mapped_column(String(255), nullable=True)
     created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime,
-        default=datetime.utcnow,
-        onupdate=datetime.utcnow,
+        DateTime(timezone=True),
+        default=utcnow,
+        onupdate=utcnow,
         nullable=False,
     )
 

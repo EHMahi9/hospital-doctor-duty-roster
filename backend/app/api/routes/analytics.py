@@ -5,11 +5,10 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import require_roles
 from app.db.session import get_db
-from app.models.balance import BalanceLedger
 from app.models.enums import UserRole
 from app.models.user import User
 from app.schemas.analytics import BalanceLedgerRead, DashboardOverview
-from app.services.analytics_service import dashboard_overview, refresh_balance_ledgers
+from app.services.analytics_service import calculate_monthly_summary, dashboard_overview
 
 router = APIRouter()
 
@@ -33,27 +32,25 @@ def balance_ledger(
     _: User = Depends(require_roles(UserRole.SUPER_ADMIN, UserRole.ADMIN)),
 ) -> list[dict]:
     today = date.today()
-    month = month or today.month
-    year = year or today.year
-    refresh_balance_ledgers(db, month, year)
-    db.commit()
-    rows = db.query(BalanceLedger).filter(BalanceLedger.month == month, BalanceLedger.year == year).all()
+    resolved_month = month or today.month
+    resolved_year = year or today.year
+    summary = calculate_monthly_summary(db, resolved_month, resolved_year)
     return [
         {
-            "doctor_id": row.doctor_id,
-            "doctor_name": row.doctor.name,
-            "month": row.month,
-            "year": row.year,
-            "emergency_count": row.emergency_count,
-            "indoor_count": row.indoor_count,
-            "outdoor_count": row.outdoor_count,
-            "night_count": row.night_count,
-            "total_duties": row.total_duties,
-            "extra_duties": row.extra_duties,
-            "missed_duties": row.missed_duties,
-            "overtime_hours": row.overtime_hours,
-            "fairness_score": row.fairness_score,
-            "workload_score": row.workload_score,
+            "doctor_id": row["doctor_id"],
+            "doctor_name": row["doctor_name"],
+            "month": resolved_month,
+            "year": resolved_year,
+            "emergency_count": row["emergency"],
+            "indoor_count": row["indoor"],
+            "outdoor_count": row["outdoor"],
+            "night_count": row["night"],
+            "total_duties": row["total"],
+            "extra_duties": row["excess_duties"],
+            "missed_duties": 0,
+            "overtime_hours": row["overtime_hours"],
+            "fairness_score": row["fairness_score"],
+            "workload_score": row["weighted_workload"],
         }
-        for row in rows
+        for row in summary["by_doctor"]
     ]

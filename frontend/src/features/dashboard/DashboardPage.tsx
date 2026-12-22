@@ -1,136 +1,247 @@
-import { useEffect, useMemo, useState } from "react";
-import { Activity, CalendarCheck, Clock3, DoorOpen, Siren, Stethoscope } from "lucide-react";
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { toast } from "sonner";
-
-import { analyticsApi } from "@/api/endpoints";
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import {
+  ArrowUpRight,
+  ArrowRight,
+  CalendarCheck,
+  CalendarOff,
+  Clock3,
+  Stethoscope,
+  Sun,
+  Moon,
+  Sunset,
+  ChartNoAxesColumn,
+} from "lucide-react";
+import { analyticsApi, rosterApi } from "@/api/endpoints";
 import { errorMessage } from "@/api/client";
-import { MetricCard } from "@/components/layout/MetricCard";
-import { PageHeader } from "@/components/layout/PageHeader";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Select } from "@/components/ui/select";
+import { HospitalArt } from "@/components/layout/HospitalArt";
+import { useAuthStore } from "@/store/authStore";
 import { MONTH_OPTIONS, YEAR_OPTIONS } from "@/lib/utils";
-import type { DashboardOverview } from "@/types/api";
-
-const colors = ["#14b8a6", "#f59e0b", "#38bdf8", "#fb7185"];
+import type { DashboardOverview, DutyAssignment } from "@/types/api";
 
 export function DashboardPage() {
-  const today = new Date();
-  const [month, setMonth] = useState(today.getMonth() + 1);
-  const [year, setYear] = useState(today.getFullYear());
-  const [overview, setOverview] = useState<DashboardOverview | null>(null);
-  const [loading, setLoading] = useState(true);
-
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Dhaka" });
+  const [year, setYear] = useState(Number(today.slice(0, 4)));
+  const [month, setMonth] = useState(Number(today.slice(5, 7)));
+  const [data, setData] = useState<DashboardOverview>();
+  const [rows, setRows] = useState<DutyAssignment[]>([]);
+  const [error, setError] = useState("");
+  const [retry, setRetry] = useState(0);
+  const user = useAuthStore((s) => s.user);
+  const period = year + "-" + String(month).padStart(2, "0");
+  const link = `/roster?month=${month}&year=${year}`;
   useEffect(() => {
-    setLoading(true);
-    analyticsApi
-      .overview(month, year)
-      .then(setOverview)
-      .catch((error) => toast.error(errorMessage(error)))
-      .finally(() => setLoading(false));
-  }, [month, year]);
-
-  const workloadData = useMemo(
-    () =>
-      (overview?.workload_analytics ?? []).slice(0, 10).map((row) => ({
-        name: String(row.doctor_name ?? ""),
-        duties: Number(row.total ?? 0),
-        workload: Number(row.weighted_workload ?? 0),
-        fairness: Number(row.fairness_score ?? 0)
-      })),
-    [overview]
-  );
-
-  return (
-    <div>
-      <PageHeader
-        eyebrow="Command Center"
-        title="Hospital Duty Dashboard"
-        actions={
-          <div className="flex items-center gap-2">
-            <Select className="w-36" value={month} onChange={(event) => setMonth(Number(event.target.value))}>
-              {MONTH_OPTIONS.map((item) => (
-                <option key={item.value} value={item.value}>
-                  {item.label}
-                </option>
-              ))}
-            </Select>
-            <Select className="w-28" value={year} onChange={(event) => setYear(Number(event.target.value))}>
-              {YEAR_OPTIONS.map((y) => (
-                <option key={y} value={y}>
-                  {y}
-                </option>
-              ))}
-            </Select>
-          </div>
+    let live = true;
+    setError("");
+    setData(undefined);
+    setRows([]);
+    Promise.all([analyticsApi.overview(month, year), rosterApi.list(month, year)])
+      .then(([stats, duties]) => {
+        if (live) {
+          setData(stats);
+          setRows(duties);
         }
-      />
-
-      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-6">
-        <MetricCard label="Total doctors" value={overview?.total_doctors ?? (loading ? "..." : 0)} icon={Stethoscope} />
-        <MetricCard label="Total duties" value={overview?.total_duties ?? (loading ? "..." : 0)} icon={CalendarCheck} tone="blue" />
-        <MetricCard label="Emergency" value={overview?.emergency_duty_count ?? (loading ? "..." : 0)} icon={Siren} tone="rose" />
-        <MetricCard label="Indoor" value={overview?.indoor_duty_count ?? (loading ? "..." : 0)} icon={DoorOpen} tone="amber" />
-        <MetricCard label="Outdoor" value={overview?.outdoor_duty_count ?? (loading ? "..." : 0)} icon={Activity} />
-        <MetricCard label="Upcoming leaves" value={overview?.upcoming_leaves ?? (loading ? "..." : 0)} icon={Clock3} tone="amber" />
+      })
+      .catch((e) => {
+        if (live) setError(errorMessage(e));
+      });
+    return () => {
+      live = false;
+    };
+  }, [month, year, retry]);
+  const mix = data?.duty_mix.filter((d) => d.name !== "Night") ?? [];
+  const total = data?.total_duties ?? 0;
+  const day = today.startsWith(period) ? today : period + "-01";
+  const shifts = rows.filter((r) => r.duty_date === day);
+  const colors = ["#0aab94", "#5888e7", "#f4b857"];
+  let start = 0;
+  const pending = data?.leave_status.find((l) => l.status === "pending")?.count ?? 0;
+  const stats = [
+    {
+      title: "Active doctors",
+      value: data?.total_doctors,
+      icon: Stethoscope,
+      href: "/doctors",
+      tone: "teal",
+    },
+    { title: "Scheduled duties", value: total, icon: CalendarCheck, href: link, tone: "blue" },
+    {
+      title: "Open slots",
+      value: 6 * new Date(year, month, 0).getDate() - total,
+      icon: Clock3,
+      href: link,
+      tone: "amber",
+    },
+    { title: "Pending leave", value: pending, icon: CalendarOff, href: "/leaves", tone: "violet" },
+  ];
+  return (
+    <div className="overview">
+      <div className="overview-title">
+        <h1>Overview</h1>
+        <div className="period">
+          <select aria-label="Month" value={month} onChange={(e) => setMonth(+e.target.value)}>
+            {MONTH_OPTIONS.map((m) => (
+              <option key={m.value} value={m.value}>
+                {m.label}
+              </option>
+            ))}
+          </select>
+          <select aria-label="Year" value={year} onChange={(e) => setYear(+e.target.value)}>
+            {YEAR_OPTIONS.map((y) => (
+              <option key={y}>{y}</option>
+            ))}
+          </select>
+        </div>
+      </div>
+      <section className="welcome">
+        <HospitalArt />
+        <div>
+          <h2>Welcome back, {user?.full_name}</h2>
+          <p>
+            {data
+              ? `${total} duties scheduled for ${MONTH_OPTIONS[month - 1].label}. ${pending ? pending + " leave request" + (pending === 1 ? "" : "s") + " pending." : "No pending leave requests."}`
+              : "Monthly staffing and leave overview"}
+          </p>
+          <Link to={link}>
+            View roster <ArrowRight size={16} />
+          </Link>
+        </div>
       </section>
-
-      <section className="mt-6 grid gap-6 xl:grid-cols-[1.5fr_0.9fr]">
-        <Card>
-          <CardHeader>
-            <CardTitle>Workload Analytics</CardTitle>
-          </CardHeader>
-          <CardContent className="h-96">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={workloadData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.18)" />
-                <XAxis dataKey="name" stroke="#94a3b8" tick={{ fontSize: 11 }} interval={0} angle={-18} textAnchor="end" height={82} />
-                <YAxis stroke="#94a3b8" />
-                <Tooltip contentStyle={{ background: "#0f1f2c", border: "1px solid rgba(148,163,184,0.24)", borderRadius: 8 }} />
-                <Bar dataKey="duties" fill="#14b8a6" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="workload" fill="#38bdf8" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Duty Mix</CardTitle>
-          </CardHeader>
-          <CardContent className="h-96">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie data={overview?.duty_mix ?? []} dataKey="value" nameKey="name" innerRadius={72} outerRadius={118} paddingAngle={2}>
-                  {(overview?.duty_mix ?? []).map((entry, index) => (
-                    <Cell key={entry.name} fill={colors[index % colors.length]} />
-                  ))}
-                </Pie>
-                <Tooltip contentStyle={{ background: "#0f1f2c", border: "1px solid rgba(148,163,184,0.24)", borderRadius: 8 }} />
-              </PieChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
-      </section>
-
-      <section className="mt-6">
-        <Card>
-          <CardHeader>
-            <CardTitle>Fairness Trend Snapshot</CardTitle>
-          </CardHeader>
-          <CardContent className="h-72">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={workloadData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.18)" />
-                <XAxis dataKey="name" stroke="#94a3b8" hide />
-                <YAxis stroke="#94a3b8" />
-                <Tooltip contentStyle={{ background: "#0f1f2c", border: "1px solid rgba(148,163,184,0.24)", borderRadius: 8 }} />
-                <Area type="monotone" dataKey="fairness" stroke="#f59e0b" fill="#f59e0b" fillOpacity={0.18} />
-              </AreaChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
-      </section>
+      {error ? (
+        <div role="alert">
+          {error} <button onClick={() => setRetry((r) => r + 1)}>Try again</button>
+        </div>
+      ) : (
+        <>
+          <section className="stats" aria-label="Monthly summary">
+            {stats.map(({ icon: Icon, ...s }) => (
+              <Link key={s.title} to={s.href} className="surface">
+                <div className={"tint " + s.tone}>
+                  <Icon />
+                </div>
+                <div>
+                  <small>{s.title}</small>
+                  <b>{data ? s.value : "—"}</b>
+                </div>
+                <ArrowUpRight size={16} />
+              </Link>
+            ))}
+          </section>
+          <div className="overview-content">
+            <section className="surface team">
+              <div className="block-title">
+                <h2>{day === today ? "Today’s duties" : MONTH_OPTIONS[month - 1].label + " 1"}</h2>
+                <Link to={link}>
+                  Full roster <ArrowRight size={15} />
+                </Link>
+              </div>
+              {!data ? (
+                <div className="loading-line" />
+              ) : !shifts.length ? (
+                <p className="quiet">No duties scheduled on {day}.</p>
+              ) : (
+                shifts.map((row, i) => {
+                  const Icon = row.shift === "night" ? Moon : row.shift === "evening" ? Sunset : Sun;
+                  return (
+                    <div className="team-row" key={row.id}>
+                      <span className={"initials " + ["teal", "blue", "violet", "amber"][i % 4]}>
+                        {row.doctor.name
+                          .replace(/^Dr\. /, "")
+                          .split(" ")
+                          .slice(0, 2)
+                          .map((s) => s[0])
+                          .join("")}
+                      </span>
+                      <div>
+                        <strong>{row.doctor.name}</strong>
+                        <small>{row.doctor.department?.name || row.doctor.designation}</small>
+                      </div>
+                      <span className={"service " + row.duty_type.split(" ")[0]}>
+                        <Icon size={14} />
+                        {row.duty_type}
+                      </span>
+                    </div>
+                  );
+                })
+              )}
+            </section>
+            <section className="surface distribution">
+              <div className="block-title">
+                <h2>Duty distribution</h2>
+                <Link to="/analytics" aria-label="Workload analytics">
+                  <ChartNoAxesColumn size={19} />
+                </Link>
+              </div>
+              <div className="donut">
+                <svg viewBox="0 0 120 120" aria-hidden="true">
+                  <circle
+                    cx="60"
+                    cy="60"
+                    r="51"
+                    fill="none"
+                    stroke="hsl(var(--secondary))"
+                    strokeWidth="13"
+                  />
+                  {mix.map((m, i) => {
+                    const length = total ? (100 * m.value) / total : 0;
+                    const offset = start;
+                    start += length;
+                    return (
+                      <circle
+                        key={m.name}
+                        cx="60"
+                        cy="60"
+                        r="51"
+                        pathLength="100"
+                        fill="none"
+                        stroke={colors[i]}
+                        strokeWidth="13"
+                        strokeDasharray={Math.max(0, length - 0.55) + " 100"}
+                        strokeDashoffset={-offset}
+                      />
+                    );
+                  })}
+                </svg>
+                <div>
+                  <b>{data ? total : "—"}</b>
+                  <small>Total duties</small>
+                </div>
+              </div>
+              {mix.map((m, i) => (
+                <div className="mix-row" key={m.name}>
+                  <i style={{ background: colors[i] }} />
+                  {m.name}
+                  <strong>{m.value}</strong>
+                  <small>{total ? Math.round((m.value / total) * 100) : 0}%</small>
+                </div>
+              ))}
+            </section>
+          </div>
+          <section className="surface workload">
+            <div className="block-title">
+              <h2>Doctor workload</h2>
+              <Link to="/analytics">
+                Analytics <ArrowRight size={15} />
+              </Link>
+            </div>
+            <div>
+              {data?.workload_analytics.map((row) => (
+                <div key={row.doctor_id}>
+                  <strong>{row.doctor_name}</strong>
+                  <span>
+                    {row.total} / {row.max_monthly_duty}
+                  </span>
+                  <progress
+                    aria-label={String(row.doctor_name)}
+                    value={Number(row.total)}
+                    max={Number(row.max_monthly_duty) || 1}
+                  />
+                </div>
+              ))}
+            </div>
+          </section>
+        </>
+      )}
     </div>
   );
 }

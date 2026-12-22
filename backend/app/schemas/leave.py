@@ -19,6 +19,9 @@ class LeaveCreate(LeaveBase):
 
 class LeaveDecision(BaseModel):
     status: LeaveStatus
+    replacement_id: int | None = None
+    assignment_id: int | None = None
+    expected_revision: int | None = Field(default=None, ge=0)
     review_note: str | None = Field(default=None, max_length=500)
 
 

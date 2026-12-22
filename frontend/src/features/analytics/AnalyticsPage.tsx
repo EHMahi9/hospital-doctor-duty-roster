@@ -37,18 +37,18 @@ export function AnalyticsPage() {
   return (
     <div>
       <PageHeader
-        eyebrow="Roster Intelligence"
-        title="Balance Ledger and Workload Analytics"
+        eyebrow="Monthly report"
+        title="Workload analytics"
         actions={
           <div className="flex items-center gap-2">
-            <Select className="w-36" value={month} onChange={(event) => setMonth(Number(event.target.value))}>
+            <Select aria-label="Month" className="w-36" value={month} onChange={(event) => setMonth(Number(event.target.value))}>
               {MONTH_OPTIONS.map((item) => (
                 <option key={item.value} value={item.value}>
                   {item.label}
                 </option>
               ))}
             </Select>
-            <Select className="w-28" value={year} onChange={(event) => setYear(Number(event.target.value))}>
+            <Select aria-label="Year" className="w-28" value={year} onChange={(event) => setYear(Number(event.target.value))}>
               {YEAR_OPTIONS.map((y) => (
                 <option key={y} value={y}>
                   {y}
@@ -62,16 +62,16 @@ export function AnalyticsPage() {
       <section className="grid gap-6 xl:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>Workload Score</CardTitle>
+            <CardTitle>Weighted workload</CardTitle><p className="text-xs text-muted-foreground">Highest weighted totals · Up to 12 doctors</p>
           </CardHeader>
           <CardContent className="h-96">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={topWorkloads}>
                 <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.18)" />
-                <XAxis dataKey="name" stroke="#94a3b8" tick={{ fontSize: 11 }} interval={0} angle={-18} textAnchor="end" height={82} />
-                <YAxis stroke="#94a3b8" />
-                <Tooltip contentStyle={{ background: "#0f1f2c", border: "1px solid rgba(148,163,184,0.24)", borderRadius: 8 }} />
-                <Bar dataKey="workload_score" fill="#14b8a6" radius={[4, 4, 0, 0]} />
+                <XAxis dataKey="name" stroke="var(--faint)" tick={{ fontSize: 11 }} interval="preserveStartEnd" tickFormatter={(v:string)=>v.split(" ")[0]} height={40} />
+                <YAxis stroke="var(--faint)" />
+                <Tooltip contentStyle={{ background: "var(--panel)", border: "1px solid rgba(148,163,184,0.24)", borderRadius: 8 }} />
+                <Bar isAnimationActive={false} name="Weighted workload" dataKey="workload_score" fill="#0caa96" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </CardContent>
@@ -79,16 +79,16 @@ export function AnalyticsPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Fairness Score</CardTitle>
+            <CardTitle>Fairness scores</CardTitle><p className="text-xs text-muted-foreground">Same group, ranked by workload · Scale of 0–100</p>
           </CardHeader>
           <CardContent className="h-96">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={topWorkloads}>
                 <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.18)" />
-                <XAxis dataKey="name" stroke="#94a3b8" hide />
-                <YAxis stroke="#94a3b8" domain={[0, 100]} />
-                <Tooltip contentStyle={{ background: "#0f1f2c", border: "1px solid rgba(148,163,184,0.24)", borderRadius: 8 }} />
-                <Line type="monotone" dataKey="fairness_score" stroke="#f59e0b" strokeWidth={3} dot={{ r: 3 }} />
+                <XAxis dataKey="name" stroke="var(--faint)" tick={{fontSize:11}} tickFormatter={(v:string)=>v.split(" ")[0]} />
+                <YAxis stroke="var(--faint)" domain={[0, 100]} />
+                <Tooltip contentStyle={{ background: "var(--panel)", border: "1px solid rgba(148,163,184,0.24)", borderRadius: 8 }} />
+                <Line isAnimationActive={false} type="monotone" name="Fairness" dataKey="fairness_score" stroke="#6284e7" strokeWidth={3} dot={{ r: 3 }} />
               </LineChart>
             </ResponsiveContainer>
           </CardContent>
@@ -98,11 +98,11 @@ export function AnalyticsPage() {
       <section className="mt-6">
         <Card>
           <CardHeader>
-            <CardTitle>Balance Ledger</CardTitle>
+            <CardTitle>Balance ledger</CardTitle><p className="text-xs text-muted-foreground">Night shifts are included in each service total. Contract hours and missed duties are not configured.</p>
           </CardHeader>
           <CardContent>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[980px] text-sm">
+              <table className="ledger w-full min-w-[980px] text-sm">
                 <thead className="text-left text-muted-foreground">
                   <tr>
                     <th className="border-b p-3 font-medium">Doctor</th>
@@ -120,18 +120,18 @@ export function AnalyticsPage() {
                 <tbody>
                   {rows.map((row) => (
                     <tr key={row.doctor_id} className="hover:bg-secondary/40">
-                      <td className="border-b p-3 font-semibold">{row.doctor_name}</td>
-                      <td className="border-b p-3">{row.emergency_count}</td>
-                      <td className="border-b p-3">{row.indoor_count}</td>
-                      <td className="border-b p-3">{row.outdoor_count}</td>
-                      <td className="border-b p-3">{row.night_count}</td>
-                      <td className="border-b p-3">{row.total_duties}</td>
-                      <td className="border-b p-3">
+                      <td data-label="Doctor" className="border-b p-3 font-semibold">{row.doctor_name}</td>
+                      <td data-label="Emergency" className="border-b p-3">{row.emergency_count}</td>
+                      <td data-label="Indoor" className="border-b p-3">{row.indoor_count}</td>
+                      <td data-label="Outdoor" className="border-b p-3">{row.outdoor_count}</td>
+                      <td data-label="Night" className="border-b p-3">{row.night_count}</td>
+                      <td data-label="Total" className="border-b p-3">{row.total_duties}</td>
+                      <td data-label="Extra" className="border-b p-3">
                         <Badge variant={row.extra_duties > 0 ? "warning" : "secondary"}>{row.extra_duties}</Badge>
                       </td>
-                      <td className="border-b p-3">{row.missed_duties}</td>
-                      <td className="border-b p-3">{row.overtime_hours}</td>
-                      <td className="border-b p-3">{row.fairness_score}</td>
+                      <td data-label="Missed" className="border-b p-3">{row.missed_duties}</td>
+                      <td data-label="Overtime" className="border-b p-3">{row.overtime_hours}</td>
+                      <td data-label="Fairness" className="border-b p-3">{row.fairness_score}</td>
                     </tr>
                   ))}
                   {!rows.length ? (

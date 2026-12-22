@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.append(str(ROOT))
 
 from app.core.security import get_password_hash
+import secrets
 from app.db.base import Base
 from app.db.init_db import ensure_initial_data
 from app.models.department import Department
@@ -58,7 +59,7 @@ def build_shadow_demo(
             admin = User(
                 email="demo-admin@clinic.local",
                 full_name="Clinic Coordinator",
-                hashed_password=get_password_hash("ClinicDemo@2026"),
+                hashed_password=get_password_hash(secrets.token_urlsafe(24)),
                 role=UserRole.ADMIN,
                 is_active=True,
             )
@@ -78,7 +79,7 @@ def build_shadow_demo(
                 user = User(
                     email=email,
                     full_name=doc["name"],
-                    hashed_password=get_password_hash("Doctor@123"),
+                    hashed_password=get_password_hash(secrets.token_urlsafe(24)),
                     role=UserRole.DOCTOR,
                     is_active=True,
                 )

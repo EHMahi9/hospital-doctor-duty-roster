@@ -83,6 +83,15 @@ textarea {
   box-shadow: inset 0 0 0 2px rgba(248, 113, 113, 0.9);
 }
 
+.roster-selected {
+  outline: 2px solid rgba(248, 250, 252, 0.95);
+  outline-offset: -2px;
+}
+
+.fc-event {
+  cursor: pointer;
+}
+
 @media print {
   body {
     background: #fff;

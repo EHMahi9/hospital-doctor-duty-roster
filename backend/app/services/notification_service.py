@@ -1,10 +1,10 @@
-from datetime import datetime
 from email.message import EmailMessage
 import smtplib
 
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.db.base import utcnow
 from app.models.enums import NotificationChannel, NotificationStatus
 from app.models.notification import Notification
 from app.models.user import User
@@ -48,4 +48,4 @@ def send_email_notification(to_email: str, subject: str, body: str) -> bool:
 
 def mark_notification_sent(notification: Notification) -> None:
     notification.status = NotificationStatus.SENT
-    notification.sent_at = datetime.utcnow()
+    notification.sent_at = utcnow()
