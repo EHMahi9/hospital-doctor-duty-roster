@@ -74,9 +74,11 @@ def test_alembic_upgrade_and_downgrade_on_sqlite(tmp_path):
             "roster_drafts",
             "roster_versions",
             "roster_draft_assignments",
+            "clinic_sessions",
+            "clinic_session_events",
         }.issubset(tables)
         with engine.connect() as connection:
-            assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0003_workforce"
+            assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0004_clinic_sessions"
     finally:
         engine.dispose()
     _run_alembic(url, "downgrade", "base")
@@ -85,6 +87,8 @@ def test_alembic_upgrade_and_downgrade_on_sqlite(tmp_path):
         tables = set(inspect(engine).get_table_names())
         assert "roster_drafts" not in tables
         assert "duty_assignments" not in tables
+        assert "clinic_sessions" not in tables
+        assert "clinic_session_events" not in tables
     finally:
         engine.dispose()
     _run_alembic(url, "upgrade", "head")
@@ -120,7 +124,7 @@ def test_postgres_empty_and_populated_upgrades():
                     )
                 ).scalar_one()
                 assert data_type == "timestamp with time zone"
-                assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0003_workforce"
+                assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0004_clinic_sessions"
         finally:
             engine.dispose()
 
@@ -159,7 +163,7 @@ def test_postgres_empty_and_populated_upgrades():
             with engine.connect() as connection:
                 assert connection.execute(text("SELECT count(*) FROM duty_assignments")).scalar_one() == 1
                 assert connection.execute(text("SELECT count(*) FROM doctors")).scalar_one() == 1
-                assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0003_workforce"
+                assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0004_clinic_sessions"
             assert "roster_drafts" in set(inspect(engine).get_table_names())
         finally:
             engine.dispose()

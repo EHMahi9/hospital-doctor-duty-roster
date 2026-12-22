@@ -266,3 +266,49 @@ CREATE INDEX ix_roster_runs_year ON roster_runs(year);
 CREATE INDEX ix_roster_versions_month ON roster_versions(month);
 CREATE INDEX ix_roster_versions_year ON roster_versions(year);
 CREATE INDEX ix_users_email ON users(email);
+
+CREATE TABLE clinic_sessions (
+  id SERIAL PRIMARY KEY,
+  department_id INTEGER NOT NULL REFERENCES departments(id) ON DELETE RESTRICT,
+  doctor_id INTEGER REFERENCES doctors(id) ON DELETE RESTRICT,
+  display_title VARCHAR(160) NOT NULL,
+  starts_at TIMESTAMPTZ NOT NULL,
+  ends_at TIMESTAMPTZ NOT NULL,
+  timezone VARCHAR(64) NOT NULL,
+  location_name VARCHAR(160) NOT NULL,
+  status VARCHAR(20) NOT NULL DEFAULT 'draft',
+  public_note VARCHAR(500),
+  revision INTEGER NOT NULL DEFAULT 1,
+  created_by_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  updated_by_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  published_by_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  published_at TIMESTAMPTZ,
+  cancelled_by_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  cancelled_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT ck_clinic_sessions_status CHECK (status IN ('draft', 'published', 'cancelled', 'completed')),
+  CONSTRAINT ck_clinic_sessions_end_after_start CHECK (ends_at > starts_at),
+  CONSTRAINT ck_clinic_sessions_revision_positive CHECK (revision > 0)
+);
+
+CREATE TABLE clinic_session_events (
+  id SERIAL PRIMARY KEY,
+  clinic_session_id INTEGER NOT NULL REFERENCES clinic_sessions(id) ON DELETE RESTRICT,
+  actor_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  action VARCHAR(40) NOT NULL,
+  change_reason VARCHAR(500),
+  revision INTEGER NOT NULL,
+  before_json JSON,
+  after_json JSON,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX ix_clinic_sessions_department_id ON clinic_sessions(department_id);
+CREATE INDEX ix_clinic_sessions_doctor_id ON clinic_sessions(doctor_id);
+CREATE INDEX ix_clinic_sessions_id ON clinic_sessions(id);
+CREATE INDEX ix_clinic_sessions_starts_at ON clinic_sessions(starts_at);
+CREATE INDEX ix_clinic_sessions_status ON clinic_sessions(status);
+CREATE INDEX ix_clinic_sessions_status_starts_at ON clinic_sessions(status, starts_at);
+CREATE INDEX ix_clinic_session_events_id ON clinic_session_events(id);
+CREATE INDEX ix_clinic_session_events_clinic_session_id ON clinic_session_events(clinic_session_id);
+CREATE INDEX ix_clinic_session_events_session_created ON clinic_session_events(clinic_session_id, created_at);

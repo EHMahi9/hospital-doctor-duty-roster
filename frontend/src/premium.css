@@ -657,6 +657,9 @@ progress::-webkit-progress-value {
   }
 }
 @media (max-width: 600px) {
+  .toolbar .ask-open span {
+    display: none;
+  }
   #workspace {
     padding: 16px 14px 44px;
   }

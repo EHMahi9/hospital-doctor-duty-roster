@@ -1,0 +1,636 @@
+.patient-schedule-page {
+  min-height: 100vh;
+  background:
+    radial-gradient(circle at 85% 11%, rgba(129, 199, 174, 0.2), transparent 26rem),
+    linear-gradient(180deg, #f4f8f5 0%, #f8faf8 44%, #eef4f1 100%);
+  color: #16352d;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.patient-schedule-header,
+.patient-schedule-hero,
+.patient-schedule-content,
+.patient-schedule-footer {
+  width: min(1160px, calc(100% - 48px));
+  margin-inline: auto;
+}
+
+.patient-schedule-header {
+  min-height: 76px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid rgba(29, 82, 66, 0.12);
+}
+
+.patient-schedule-brand,
+.patient-schedule-staff-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  color: #153c31;
+  text-decoration: none;
+  font-size: 0.95rem;
+  font-weight: 750;
+}
+
+.patient-schedule-brand__mark {
+  display: grid;
+  width: 39px;
+  height: 39px;
+  place-items: center;
+  border-radius: 13px;
+  background: #176b52;
+  color: white;
+  box-shadow: 0 7px 18px rgba(23, 107, 82, 0.2);
+}
+
+.patient-schedule-staff-link {
+  color: #4e6d62;
+  font-weight: 650;
+}
+
+.patient-schedule-staff-link:hover,
+.patient-schedule-brand:hover {
+  color: #0d805a;
+}
+
+.patient-schedule-hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(260px, 0.8fr);
+  align-items: center;
+  min-height: 330px;
+  padding-block: 44px 38px;
+}
+
+.patient-schedule-hero__copy {
+  position: relative;
+  z-index: 1;
+  max-width: 660px;
+}
+
+.patient-schedule-eyebrow {
+  display: inline-block;
+  margin-bottom: 10px;
+  color: #247c5d;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+
+.patient-schedule-hero h1 {
+  max-width: 650px;
+  margin: 0;
+  color: #153c31;
+  font-size: clamp(2.2rem, 4.2vw, 3.55rem);
+  font-weight: 770;
+  letter-spacing: -0.055em;
+  line-height: 1.06;
+}
+
+.patient-schedule-hero__copy > p {
+  max-width: 520px;
+  margin: 18px 0 0;
+  color: #5c756a;
+  font-size: 1.05rem;
+  line-height: 1.65;
+}
+
+.patient-schedule-reminder {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: fit-content;
+  max-width: 600px;
+  margin-top: 23px;
+  padding: 12px 15px;
+  border: 1px solid #cde4d7;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.76);
+  color: #466557;
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+.patient-schedule-reminder svg {
+  flex: none;
+  color: #27805c;
+}
+
+.patient-schedule-hero__art {
+  position: relative;
+  min-height: 260px;
+}
+
+.patient-schedule-art-card {
+  position: absolute;
+  top: 36px;
+  left: 50%;
+  width: 216px;
+  height: 206px;
+  border-radius: 24px;
+  transform: translateX(-50%) rotate(8deg);
+}
+
+.patient-schedule-art-card--back {
+  background: #d2e8dc;
+  box-shadow: 0 20px 50px rgba(41, 103, 79, 0.08);
+}
+
+.patient-schedule-art-card--front {
+  top: 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 24px;
+  border: 1px solid rgba(16, 93, 66, 0.12);
+  background: linear-gradient(145deg, #ffffff, #f3faf5);
+  color: #1d7959;
+  transform: translateX(-56%) rotate(-5deg);
+  box-shadow: 0 25px 55px rgba(35, 93, 71, 0.15);
+}
+
+.patient-schedule-art-card--front span {
+  color: #245c48;
+  font-size: 0.95rem;
+  font-weight: 750;
+}
+
+.patient-schedule-art-card--front i {
+  width: 100%;
+  height: 6px;
+  border-radius: 9px;
+  background: #d6e9dd;
+}
+
+.patient-schedule-art-card--front i:last-child {
+  width: 68%;
+}
+
+.patient-schedule-art-dot {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: #dbac49;
+  box-shadow: 0 0 0 7px rgba(219, 172, 73, 0.12);
+}
+
+.patient-schedule-art-dot--one {
+  top: 30px;
+  right: 14%;
+}
+
+.patient-schedule-art-dot--two {
+  bottom: 26px;
+  left: 17%;
+  width: 8px;
+  height: 8px;
+  background: #62ad87;
+}
+
+.patient-schedule-content {
+  padding-bottom: 38px;
+}
+
+.patient-schedule-filters {
+  display: grid;
+  grid-template-columns: minmax(230px, 1.5fr) minmax(145px, 0.75fr) minmax(145px, 0.75fr) auto;
+  align-items: end;
+  gap: 14px;
+  padding: 19px;
+  border: 1px solid #dce9e1;
+  border-radius: 17px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 12px 36px rgba(33, 73, 55, 0.07);
+}
+
+.patient-schedule-filter {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+
+.patient-schedule-filter label {
+  color: #456457;
+  font-size: 0.76rem;
+  font-weight: 750;
+}
+
+.patient-schedule-filter input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #cdded3;
+  border-radius: 10px;
+  background: #fbfdfb;
+  color: #193d30;
+  outline: none;
+}
+
+.patient-schedule-input-wrap {
+  position: relative;
+}
+
+.patient-schedule-input-wrap svg {
+  position: absolute;
+  top: 13px;
+  left: 12px;
+  color: #6c897b;
+}
+
+.patient-schedule-input-wrap input {
+  padding-left: 39px;
+}
+
+.patient-schedule-filter input:focus-visible,
+.patient-schedule-submit:focus-visible,
+.patient-schedule-secondary:focus-visible,
+.patient-schedule-staff-link:focus-visible,
+.patient-schedule-brand:focus-visible {
+  outline: 3px solid #70b99a;
+  outline-offset: 2px;
+}
+
+.patient-schedule-submit,
+.patient-schedule-secondary {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 18px;
+  border: 1px solid #176b52;
+  border-radius: 10px;
+  background: #176b52;
+  color: #fff;
+  font-weight: 740;
+  cursor: pointer;
+  transition: transform 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+}
+
+.patient-schedule-submit:hover,
+.patient-schedule-secondary:hover:not(:disabled) {
+  background: #10583f;
+  box-shadow: 0 6px 16px rgba(23, 107, 82, 0.16);
+  transform: translateY(-1px);
+}
+
+.patient-schedule-secondary {
+  border-color: #b8d5c5;
+  background: #fff;
+  color: #226147;
+}
+
+.patient-schedule-secondary:hover:not(:disabled) {
+  background: #edf7f0;
+}
+
+.patient-schedule-secondary:disabled {
+  opacity: 0.62;
+  cursor: progress;
+}
+
+.patient-schedule-filter-error {
+  margin: 10px 2px 0;
+  color: #a03737;
+  font-size: 0.88rem;
+}
+
+.patient-schedule-results-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 18px;
+  margin: 42px 0 16px;
+}
+
+.patient-schedule-results-heading h2 {
+  margin: 0;
+  color: #163d30;
+  font-size: clamp(1.45rem, 2.4vw, 1.95rem);
+  letter-spacing: -0.035em;
+}
+
+.patient-schedule-results-heading .patient-schedule-eyebrow {
+  margin-bottom: 5px;
+}
+
+.patient-schedule-updated {
+  color: #678174;
+  font-size: 0.78rem;
+  text-align: right;
+}
+
+.patient-schedule-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+}
+
+.clinic-session-card {
+  min-width: 0;
+  padding: 21px;
+  border: 1px solid #dbe8df;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 8px 24px rgba(40, 76, 59, 0.045);
+  animation: clinic-card-appear 280ms ease both;
+}
+
+.clinic-session-card:nth-child(2n) {
+  animation-delay: 35ms;
+}
+
+.clinic-session-card__topline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.clinic-status {
+  display: inline-flex;
+  align-items: center;
+  min-height: 25px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.69rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+
+.clinic-status--open {
+  background: #e1f3e8;
+  color: #21633f;
+}
+
+.clinic-status--cancelled {
+  background: #fae8e5;
+  color: #993e37;
+}
+
+.clinic-session-card__zone {
+  color: #789084;
+  font-size: 0.71rem;
+  overflow-wrap: anywhere;
+}
+
+.clinic-session-card h2,
+.clinic-session-card h3 {
+  margin: 0 0 15px;
+  color: #183d31;
+  font-size: 1.1rem;
+  font-weight: 750;
+  line-height: 1.35;
+}
+
+.clinic-session-card__detail {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 10px;
+  color: #567064;
+  font-size: 0.87rem;
+  line-height: 1.5;
+}
+
+.clinic-session-card__detail svg {
+  flex: none;
+  margin-top: 1px;
+  color: #438164;
+}
+
+.clinic-session-card__note {
+  margin: 15px 0 0;
+  padding-top: 13px;
+  border-top: 1px solid #e6eee8;
+  color: #577165;
+  font-size: 0.86rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.clinic-session-card--cancelled {
+  border-color: #eed8d3;
+  background: #fffdfc;
+}
+
+.patient-schedule-cancellations {
+  margin-top: 14px;
+}
+
+.patient-schedule-cancellations .patient-schedule-results-heading {
+  margin-top: 38px;
+}
+
+.patient-schedule-state {
+  display: grid;
+  justify-items: center;
+  max-width: 700px;
+  margin: 18px auto 0;
+  padding: 45px 24px;
+  border: 1px dashed #bfd8c8;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.72);
+  text-align: center;
+}
+
+.patient-schedule-state__icon {
+  display: grid;
+  width: 50px;
+  height: 50px;
+  place-items: center;
+  border-radius: 16px;
+  background: #e3f1e8;
+  color: #337857;
+}
+
+.patient-schedule-state h3 {
+  margin: 15px 0 7px;
+  color: #193e31;
+  font-size: 1.12rem;
+}
+
+.patient-schedule-state p {
+  max-width: 480px;
+  margin: 0;
+  color: #668073;
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+
+.patient-schedule-state .patient-schedule-secondary {
+  margin-top: 18px;
+}
+
+.clinic-session-skeleton {
+  min-height: 195px;
+  border: 1px solid #deebe2;
+  border-radius: 16px;
+  background: linear-gradient(100deg, #fff 20%, #edf5ef 42%, #fff 64%);
+  background-size: 200% 100%;
+  animation: clinic-skeleton 1.5s ease-in-out infinite;
+}
+
+.patient-schedule-load-more-wrap {
+  display: flex;
+  justify-content: center;
+  margin-top: 22px;
+}
+
+.patient-schedule-footer {
+  padding: 22px 0 32px;
+  border-top: 1px solid rgba(29, 82, 66, 0.12);
+  color: #698075;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  text-align: center;
+}
+
+@keyframes clinic-skeleton {
+  to { background-position-x: -200%; }
+}
+
+@keyframes clinic-card-appear {
+  from { opacity: 0; transform: translateY(7px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 820px) {
+  .patient-schedule-header,
+  .patient-schedule-hero,
+  .patient-schedule-content,
+  .patient-schedule-footer {
+    width: min(100% - 36px, 650px);
+  }
+
+  .patient-schedule-hero {
+    grid-template-columns: minmax(0, 1fr) 210px;
+    min-height: 290px;
+    padding-block: 36px 28px;
+  }
+
+  .patient-schedule-art-card {
+    left: 48%;
+    width: 170px;
+    height: 176px;
+  }
+
+  .patient-schedule-art-card--front {
+    padding: 20px;
+  }
+
+  .patient-schedule-filters {
+    grid-template-columns: 1.2fr 1fr 1fr;
+  }
+
+  .patient-schedule-filter--search {
+    grid-column: 1 / -1;
+  }
+
+  .patient-schedule-submit {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 560px) {
+  .patient-schedule-header,
+  .patient-schedule-hero,
+  .patient-schedule-content,
+  .patient-schedule-footer {
+    width: calc(100% - 32px);
+  }
+
+  .patient-schedule-header {
+    min-height: 65px;
+  }
+
+  .patient-schedule-brand {
+    gap: 8px;
+    font-size: 0.88rem;
+  }
+
+  .patient-schedule-brand__mark {
+    width: 35px;
+    height: 35px;
+    border-radius: 11px;
+  }
+
+  .patient-schedule-staff-link {
+    gap: 5px;
+    font-size: 0.77rem;
+  }
+
+  .patient-schedule-hero {
+    display: block;
+    min-height: auto;
+    padding-block: 39px 27px;
+  }
+
+  .patient-schedule-hero h1 {
+    max-width: 520px;
+    font-size: clamp(2.25rem, 10vw, 3rem);
+  }
+
+  .patient-schedule-hero__copy > p {
+    font-size: 0.96rem;
+  }
+
+  .patient-schedule-reminder {
+    font-size: 0.82rem;
+  }
+
+  .patient-schedule-hero__art {
+    display: none;
+  }
+
+  .patient-schedule-filters {
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    padding: 15px;
+    border-radius: 14px;
+  }
+
+  .patient-schedule-filter--search,
+  .patient-schedule-submit {
+    grid-column: 1 / -1;
+  }
+
+  .patient-schedule-results-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 7px;
+    margin-top: 33px;
+  }
+
+  .patient-schedule-updated {
+    text-align: left;
+  }
+
+  .patient-schedule-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .clinic-session-card {
+    padding: 17px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .patient-schedule-page *,
+  .patient-schedule-page *::before,
+  .patient-schedule-page *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}

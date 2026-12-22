@@ -9,6 +9,7 @@ Alembic history is tracked in `backend/alembic/versions/`:
 | `0001_phase01_baseline` | Phase 01 baseline: departments, users, doctors, invitations, leave requests, roster runs, roster revisions, duty assignments, balance ledgers, audit logs and notifications, including PostgreSQL enum types. |
 | `0002_phase02_publication` | Adds `roster_drafts`, `roster_versions` and `roster_draft_assignments`, with draft-level uniqueness separate from published `duty_assignments` uniqueness. |
 | `0003_workforce` | Adds swap requests, notification read timestamps and the cancelled leave status. |
+| `0004_clinic_sessions` | Adds independent clinic sessions and append-only change events. Public reads require `ENABLE_PUBLIC_CLINIC_SCHEDULE=true`, which defaults to false. |
 
 Startup (`app.main` lifespan) and `backend/scripts/seed.py` apply `alembic upgrade head`. Existing deployments are upgraded in place instead of relying on `create_all`. `create_database_schema()` remains only for isolated tests and shadow-demo generation.
 
@@ -40,7 +41,7 @@ Application code writes UTC-aware values via `app.db.base.utcnow()`. Set the dat
 
 `backend/tests/test_phase02_migrations.py` verifies:
 
-- Empty database: `alembic upgrade head` creates the full schema and records `0003_workforce`; downgrade to base works; re-upgrade works.
+- Empty database: `alembic upgrade head` creates the full schema and records `0004_clinic_sessions`; downgrade to base works; re-upgrade works.
 - SQLite upgrade/downgrade cycle.
 - Reference schema table list matches SQLAlchemy metadata.
 - PostgreSQL empty upgrade with `TIMESTAMPTZ` verification.

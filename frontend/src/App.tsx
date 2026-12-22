@@ -7,6 +7,7 @@ import { Workforce } from "@/features/workforce/Workforce";
 import { AppShell } from "@/components/layout/AppShell";
 import { AdminRoute } from "@/routes/AdminRoute";
 import { HomeRoute } from "@/routes/HomeRoute";
+import { ClinicSchedulePage } from "@/features/clinicSchedule/ClinicSchedulePage";
 import { ProtectedRoute } from "@/routes/ProtectedRoute";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { RegisterPage } from "@/features/auth/RegisterPage";
@@ -22,11 +23,15 @@ const LeavesPage = lazy(() =>
 const RosterPage = lazy(() =>
   import("@/features/roster/RosterPage").then((m) => ({ default: m.RosterPage })),
 );
+const ClinicSessionsPage = lazy(() =>
+  import("@/features/clinicSessionsAdmin/ClinicSessionsPage").then((m) => ({ default: m.ClinicSessionsPage })),
+);
 
 export function App() {
   return (
     <>
       <Routes>
+        <Route path="/clinic-schedule" element={<ClinicSchedulePage />} />
         <Route
           path="/login"
           element={import.meta.env.VITE_DEMO_MODE === "true" ? <Portfolio /> : <LoginPage />}
@@ -54,6 +59,7 @@ export function App() {
               <Route path="doctors" element={<DoctorsPage />} />
               <Route path="leaves" element={<LeavesPage />} />
               <Route path="analytics" element={<AnalyticsPage />} />
+              <Route path="clinic-sessions" element={<ClinicSessionsPage />} />
             </Route>
           </Route>
         </Route>

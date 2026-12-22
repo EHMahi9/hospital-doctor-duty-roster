@@ -3,6 +3,9 @@ import type {
   AcceptInvitationPayload,
   BalanceLedger,
   DashboardOverview,
+  ClinicSessionAdmin,
+  ClinicSessionEvent,
+  ClinicSessionPayload,
   Department,
   Doctor,
   DoctorCreatePayload,
@@ -14,6 +17,7 @@ import type {
   LeaveStatus,
   LoginResponse,
   MonthlySummary,
+  PublicClinicSchedule,
   ReplacementCandidate,
   RosterConflict,
   RosterEditPayload,
@@ -193,6 +197,58 @@ export const analyticsApi = {
   },
   balanceLedger: async (month: number, year: number) => {
     const { data } = await api.get<BalanceLedger[]>("/analytics/balance-ledger", { params: { month, year } });
+    return data;
+  }
+};
+
+
+export const publicClinicScheduleApi = {
+  list: async (params: {
+    starts_after?: string;
+    starts_before?: string;
+    q?: string;
+    limit?: number;
+    offset?: number;
+  }) => {
+    const { data } = await api.get<PublicClinicSchedule>("/public/clinic-sessions", { params });
+    return data;
+  }
+};
+
+
+export const clinicSessionApi = {
+  list: async (params?: { status?: "draft" | "published" | "cancelled" | "completed"; limit?: number; offset?: number }) => {
+    const { data } = await api.get<ClinicSessionAdmin[]>("/clinic-sessions/admin", { params });
+    return data;
+  },
+  create: async (payload: ClinicSessionPayload) => {
+    const { data } = await api.post<ClinicSessionAdmin>("/clinic-sessions/admin", payload);
+    return data;
+  },
+  update: async (id: number, payload: Partial<ClinicSessionPayload> & { expected_revision: number; change_reason?: string }) => {
+    const { data } = await api.patch<ClinicSessionAdmin>(`/clinic-sessions/admin/${id}`, payload);
+    return data;
+  },
+  preview: async (id: number) => {
+    const { data } = await api.post<{
+      id: number; department_id: number; doctor_id: number | null; title: string;
+      starts_at: string; ends_at: string; timezone: string; location: string;
+      status: ClinicSessionAdmin["status"]; public_note: string | null;
+    }>(`/clinic-sessions/admin/${id}/preview`);
+    return data;
+  },
+  publish: async (id: number, expected_revision: number) => {
+    const { data } = await api.post<ClinicSessionAdmin>(`/clinic-sessions/admin/${id}/publish`, { expected_revision, confirm: true });
+    return data;
+  },
+  cancel: async (id: number, expected_revision: number, public_notice: string) => {
+    const { data } = await api.post<ClinicSessionAdmin>(`/clinic-sessions/admin/${id}/cancel`, {
+      expected_revision, confirm: true, public_notice
+    });
+    return data;
+  },
+  events: async (id: number) => {
+    const { data } = await api.get<ClinicSessionEvent[]>(`/clinic-sessions/admin/${id}/events`);
     return data;
   }
 };

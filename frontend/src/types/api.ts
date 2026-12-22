@@ -375,3 +375,78 @@ export interface RosterRollbackResponse {
   restored_from: RosterVersion;
   notifications_queued: number;
 }
+
+export interface PublicClinicSession {
+  title: string;
+  starts_at: string;
+  ends_at: string;
+  timezone: string;
+  location: string;
+  status: "published";
+  public_note: string | null;
+}
+
+export interface PublicClinicCancellation {
+  title: string;
+  starts_at: string;
+  timezone: string;
+  location: string;
+  status: "cancelled";
+  public_notice: string;
+}
+
+export interface PublicClinicSchedule {
+  schema_version: string;
+  generated_at: string;
+  last_updated: string;
+  next_offset: number | null;
+  sessions: PublicClinicSession[];
+  cancellations: PublicClinicCancellation[];
+}
+
+
+export type ClinicSessionStatus = "draft" | "published" | "cancelled" | "completed";
+
+export interface ClinicSessionAdmin {
+  id: number;
+  department_id: number;
+  doctor_id: number | null;
+  display_title: string;
+  starts_at: string;
+  ends_at: string;
+  timezone: string;
+  location_name: string;
+  status: ClinicSessionStatus;
+  public_note: string | null;
+  revision: number;
+  created_by_id: number | null;
+  updated_by_id: number | null;
+  published_by_id: number | null;
+  published_at: string | null;
+  cancelled_by_id: number | null;
+  cancelled_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ClinicSessionPayload {
+  department_id: number;
+  doctor_id: number | null;
+  display_title: string;
+  starts_at: string;
+  ends_at: string;
+  timezone: string;
+  location_name: string;
+  public_note: string | null;
+}
+
+export interface ClinicSessionEvent {
+  id: number;
+  action: string;
+  actor_id: number | null;
+  revision: number;
+  change_reason: string | null;
+  before: Record<string, unknown> | null;
+  after: Record<string, unknown> | null;
+  created_at: string;
+}

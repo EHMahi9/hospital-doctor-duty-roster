@@ -86,6 +86,12 @@ export function LoginPage() {
                 </Button>
               </form>
               <div className="mt-4 text-center text-sm text-muted-foreground">
+                Looking for clinic hours?{" "}
+                <Link className="font-semibold text-primary hover:text-primary/80" to="/clinic-schedule">
+                  View the clinic schedule
+                </Link>
+              </div>
+              <div className="mt-4 text-center text-sm text-muted-foreground">
                 Have an invitation?{" "}
                 <Link className="font-semibold text-primary hover:text-primary/80" to="/register">
                   Accept invitation

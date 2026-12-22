@@ -240,3 +240,23 @@ Dates use the hospital calendar in Asia/Dhaka. All endpoints require a signed-in
 The response includes the normalized intent, language, effective date, server check time, answer and scoped items. When available it includes a roster link, published revision, draft identity and revision, and candidate workload counts. A gap lookup returns up to six vacancies. Increment offset by six while more is true. A stale draft yields no recommendations. A clarification can have a null intent.
 
 Doctors are limited to personal duties. Staff can read published schedules and vacancies. Draft and eligibility requests require an administrator. Denied requests return 403, invalid input returns 422 and throttled requests return 429. There is no mutation through the assistant endpoint. For an eligible published vacancy the interface previews a normal roster edit and sends it only after explicit confirmation with the original expected revision. See the [Phase 05 handoff](qa/phase05/handoff.md).
+
+## Clinic sessions
+
+Clinic sessions are stored independently from staff duty assignments. The authenticated admin API creates drafts by default. Draft publication does not modify or derive from the internal roster.
+
+| Method | Path | Access | Purpose |
+| --- | --- | --- | --- |
+| GET | `/clinic-sessions/admin` | Super Admin, Admin | List sessions with bounded pagination and optional status filter |
+| POST | `/clinic-sessions/admin` | Super Admin, Admin | Create a draft clinic session |
+| GET | `/clinic-sessions/admin/{session_id}` | Super Admin, Admin | Read session details |
+| POST | `/clinic-sessions/admin/{session_id}/preview` | Super Admin, Admin | Preview the patient-safe field projection |
+| PATCH | `/clinic-sessions/admin/{session_id}` | Super Admin, Admin | Update with `expected_revision`; published-session edits require a reason |
+| POST | `/clinic-sessions/admin/{session_id}/publish` | Super Admin, Admin | Publish with `expected_revision` and explicit `confirm: true` |
+| POST | `/clinic-sessions/admin/{session_id}/cancel` | Super Admin, Admin | Cancel with `expected_revision`, confirmation and a public notice |
+| GET | `/clinic-sessions/admin/{session_id}/events` | Super Admin, Admin | Read session change history |
+| GET | `/public/clinic-sessions` | Anonymous, when enabled | Bounded, read-only published sessions and notices for previously published cancellations |
+
+Anonymous access is disabled by default. Set `ENABLE_PUBLIC_CLINIC_SCHEDULE=true` only after the hospital approves public fields, source of truth, publishing responsibility, timezone, patient notice and operational ownership. Public responses omit internal IDs, user IDs, audit fields and private staff details. Public search is limited to session title, location and explicitly public notes. Date ranges are capped at 31 days and result pages at 100 entries.
+
+The current public response does not include doctor or department names because their patient-facing disclosure policy has not been confirmed. Cancellation notices are returned separately from active published sessions. The application currently applies its global `Cache-Control: no-store` policy.
