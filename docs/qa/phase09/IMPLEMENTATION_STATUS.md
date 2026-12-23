@@ -1,6 +1,6 @@
 # Phase 09 implementation checkpoint
 
-**Current state:** Modules M0–M7 are locally implemented and verified. Public access remains disabled by default. Patient-facing schedule is not enabled. No real clinic sessions or patient data have been created.
+**Current state:** Modules M0–M7 are implemented. The production environment example now enables the anonymous read-only endpoint at the owner’s request. No live deployment was available to switch or verify, and no clinic sessions or patient data have been created. The code-level default remains disabled.
 
 ## Resume instructions
 
@@ -17,7 +17,7 @@
 | M0 | Policy/source-of-truth decision register and release gates | DONE (decisions remain open) |
 | M1 | Clinic-session schema, audit/version foundation, Alembic migration and database tests | DONE |
 | M2 | Admin draft CRUD, validation, preview, revision conflicts and publish/cancel API | DONE |
-| M3 | Public read-only API with strict projection, bounded filters and cache controls | DONE (feature disabled by default) |
+| M3 | Public read-only API with strict projection, bounded filters and cache controls | DONE (production example enabled, live deployment unverified) |
 | M4 | Public patient schedule page, responsive and accessible states | DONE |
 | M5 | Admin session UI and navigation integration | DONE |
 | M6 | Security, privacy, performance and operational review | DONE (launch gates remain) |
@@ -112,4 +112,13 @@ The schema must represent only independently managed clinic sessions and must no
 - Frontend: `npm run lint`, `npm run typecheck` and `npm run build` passed. Build reports the existing stale Browserslist database notice.
 - Chrome: patient and admin E2E suite passed, `4 passed`, including mobile/desktop overflow, disabled-service state, admin draft/preview/publish, and independent cancellation pagination. Synthetic screenshots remain at `frontend/test-results/phase09-clinic-schedule-desktop.png` and `frontend/test-results/phase09-clinic-schedule-mobile.png`.
 - Nginx config syntax check and `git diff --check` passed.
-- This remains a local implementation handoff, not production readiness approval. Keep the feature flag off. Do not seed real clinic times or expose the anonymous endpoint until hospital policy decisions are signed off and an operational owner is approved.
+- The production environment example is now set to `ENABLE_PUBLIC_CLINIC_SCHEDULE=true` per the owner’s instruction. A running deployment was unavailable in this workspace, so no hosted environment was changed. The local application database was unreachable. Do not publish real clinic times until hospital policy decisions are signed off and an operational owner approves the source and displayed fields.
+
+## Enablement and security follow-up
+
+- Production environment template: `ENABLE_PUBLIC_CLINIC_SCHEDULE=true`. The in-code default remains false, and `false` remains the documented emergency hide-all switch. The isolated portfolio demo was not changed because its per-visitor database dependency is authenticated and has no shared public schedule source.
+- Anonymous route smoke against a temporary SQLite database with the flag enabled: public request returned `200` with empty session and cancellation lists and `Cache-Control: no-store`. Anonymous admin schedule request returned `401`.
+- Frontend production dependency audit: `npm audit --offline` reported zero known vulnerabilities after updating compatible Axios and React Router dependencies and removing unused Zod.
+- Backend dependencies updated to current compatible FastAPI/Starlette, python-multipart, python-dotenv and pytest releases. JWT handling now uses PyJWT instead of python-jose, removing the ECDSA dependency. `pip-audit -r backend/requirements.txt` reports one remaining Pillow advisory, CVE-2026-137940. It affects Pillow ImageMath integer division/modulo on crafted TIFF inputs and has no fixed PyPI release at review time. This application does not accept image uploads or import Pillow/ImageMath. The risk remains documented until Pillow publishes a fix.
+- After dependency changes: SQLite full suite `47 passed, 7 skipped`; frontend lint, typecheck, build and Chrome clinic/admin E2E `4 passed`. PostgreSQL 16 full suite after dependency updates: `54 passed` using `pg_virtualenv`.
+- No live application or production database was available. This change enables the release configuration but does not make a hosted schedule visible until the deployment receives the setting and an administrator publishes approved clinic sessions.
