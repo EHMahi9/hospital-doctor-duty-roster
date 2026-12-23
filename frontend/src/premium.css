@@ -633,6 +633,18 @@ progress::-webkit-progress-value {
   }
 }
 @media (max-width: 850px) {
+  .toolbar {
+    min-width: 0;
+    overflow: hidden;
+  }
+  .toolbar > strong {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+  .toolbar .tools {
+    min-width: 0;
+    flex: none;
+  }
   .overview-content {
     grid-template-columns: 1fr;
   }

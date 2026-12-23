@@ -25,6 +25,11 @@
 - PostgreSQL 16 full suite after dependency updates: 54 passed using `pg_virtualenv`.
 - No hosted deployment or production database was accessible in the workspace. Configuration was changed in the production template only. A hosted environment still needs the setting applied, and an authorized admin needs to publish approved sessions.
 
+## CI follow-up
+
+- GitHub Actions exposed two browser regressions that the narrower local clinic test command did not cover. The admin mobile toolbar could overflow to 425px at a 390px viewport, and the roster draft selector was omitted when exactly one draft existed.
+- The toolbar now constrains mobile flex children, and the draft selector remains available for one or more drafts. Local lint, typecheck, build and the active Playwright tests pass after these fixes.
+
 ## Remaining exposure conditions
 
 The anonymous endpoint returns only explicitly published content, so publishing is the data exposure boundary. Keep admin credentials protected and ensure only the authorized publishing role can publish. Confirm actual host TLS, proxy trust, rate limiting, monitoring and hospital approval before adding real clinic data.

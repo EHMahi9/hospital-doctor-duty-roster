@@ -260,7 +260,7 @@ export function DraftPublicationPanel({
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              {drafts.length > 1 ? (
+              {drafts.length > 0 ? (
                 <Select
                   aria-label="Review draft"
                   disabled={Boolean(busyAction)}
