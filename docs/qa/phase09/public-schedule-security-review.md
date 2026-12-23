@@ -9,7 +9,7 @@
 - A temporary SQLite application smoke test with the public flag enabled returned `200` with empty lists and `Cache-Control: no-store`. An anonymous admin-list request returned `401`.
 - Nginx rate limiting covers `/api/public/clinic-sessions` both with and without a trailing slash. The edge limit is 60 requests per minute with a burst of 20 per direct peer. Deployments behind a proxy must confirm that the immediate peer represents the intended client quota.
 - Frontend renders schedule strings as React text. No schedule field is inserted with `dangerouslySetInnerHTML`.
-- Production environment example now enables the public listing as requested. Set `ENABLE_PUBLIC_CLINIC_SCHEDULE=false` to hide it.
+- The application and environment examples enable the public listing as requested. Set `ENABLE_PUBLIC_CLINIC_SCHEDULE=false` to hide it.
 
 ## Dependency review
 

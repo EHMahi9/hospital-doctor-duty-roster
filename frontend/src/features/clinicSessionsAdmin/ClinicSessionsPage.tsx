@@ -314,7 +314,7 @@ export function ClinicSessionsPage() {
       <Card className="border-amber-500/30 bg-amber-500/5">
         <CardContent className="flex items-start gap-3 pt-5 text-sm text-muted-foreground">
           <CalendarClock className="mt-0.5 shrink-0 text-amber-500" size={18} />
-          <p className="m-0">Clinic sessions are managed separately from staff duties. Publishing changes the session status, but public access remains disabled until the hospital approves the patient-facing schedule.</p>
+          <p className="m-0">Clinic sessions are managed separately from staff duties. Only explicitly published sessions appear on the patient-facing clinic schedule.</p>
         </CardContent>
       </Card>
 

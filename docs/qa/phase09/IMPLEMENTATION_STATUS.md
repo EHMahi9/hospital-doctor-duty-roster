@@ -1,6 +1,6 @@
 # Phase 09 implementation checkpoint
 
-**Current state:** Modules M0–M7 are implemented. The production environment example now enables the anonymous read-only endpoint at the owner’s request. No live deployment was available to switch or verify, and no clinic sessions or patient data have been created. The code-level default remains disabled.
+**Current state:** Modules M0–M7 are implemented. The application and environment examples enable the anonymous read-only endpoint at the owner’s request. No live deployment was available to switch or verify, and no clinic sessions or patient data have been created.
 
 ## Resume instructions
 
@@ -116,7 +116,7 @@ The schema must represent only independently managed clinic sessions and must no
 
 ## Enablement and security follow-up
 
-- Production environment template: `ENABLE_PUBLIC_CLINIC_SCHEDULE=true`. The in-code default remains false, and `false` remains the documented emergency hide-all switch. The isolated portfolio demo was not changed because its per-visitor database dependency is authenticated and has no shared public schedule source.
+- Production environment template and development examples: `ENABLE_PUBLIC_CLINIC_SCHEDULE=true`. The explicit `false` value remains the documented emergency hide-all switch. The isolated portfolio demo was not changed because its per-visitor database dependency is authenticated and has no shared public schedule source.
 - Anonymous route smoke against a temporary SQLite database with the flag enabled: public request returned `200` with empty session and cancellation lists and `Cache-Control: no-store`. Anonymous admin schedule request returned `401`.
 - Frontend production dependency audit: `npm audit --offline` reported zero known vulnerabilities after updating compatible Axios and React Router dependencies and removing unused Zod.
 - Backend dependencies updated to current compatible FastAPI/Starlette, python-multipart, python-dotenv and pytest releases. JWT handling now uses PyJWT instead of python-jose, removing the ECDSA dependency. `pip-audit -r backend/requirements.txt` reports one remaining Pillow advisory, CVE-2026-137940. It affects Pillow ImageMath integer division/modulo on crafted TIFF inputs and has no fixed PyPI release at review time. This application does not accept image uploads or import Pillow/ImageMath. The risk remains documented until Pillow publishes a fix.

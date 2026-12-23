@@ -63,6 +63,30 @@ test("disabled public schedule gives a clear patient-safe unavailable state", as
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
+test("authenticated users can discover the patient schedule from workspace navigation", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.sessionStorage.setItem("hospital-roster-auth", JSON.stringify({
+      state: {
+        token: "synthetic-user-token",
+        user: { id: 9, email: "patient@example.test", full_name: "Synthetic Patient", role: "staff", is_active: true },
+      },
+      version: 0,
+    }));
+  });
+  await page.route("**/api/notifications**", async (route) => {
+    await route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
+  });
+  await page.route("**/api/public/clinic-sessions**", async (route) => {
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(syntheticSchedule) });
+  });
+  await page.goto("/roster");
+  await expect(page.getByRole("link", { name: "Clinic schedule" })).toBeVisible();
+  await page.getByRole("link", { name: "Clinic schedule" }).click();
+  await expect(page).toHaveURL(/\/clinic-schedule$/);
+  await expect(page.getByRole("heading", { name: "Plan your clinic visit with confidence." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Synthetic outpatient clinic" })).toBeVisible();
+});
+
 test("patient page paginates cancellation notices independently without duplicating sessions", async ({ page }) => {
   await page.route("**/api/public/clinic-sessions**", async (route) => {
     const url = new URL(route.request().url());

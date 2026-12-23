@@ -80,6 +80,7 @@ export function AppShell() {
     { href: "/swaps", label: "Duty swaps", icon: ArrowLeftRight, show: admin || doctor },
     { href: "/analytics", label: "Analytics", icon: BarChart3, show: admin },
     { href: "/clinic-sessions", label: "Clinic sessions", icon: CalendarClock, show: admin },
+    { href: "/clinic-schedule", label: "Clinic schedule", icon: CalendarClock, show: true },
     { href: "/inbox", label: "Inbox", icon: Bell, show: true },
   ].filter((l) => l.show);
   const current = links.find((l) => l.href === pathname)?.label;

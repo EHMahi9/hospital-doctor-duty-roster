@@ -24,7 +24,7 @@ class Settings(BaseSettings):
     default_admin_email: str | None = None
     default_admin_password: str | None = None
     allow_public_registration: bool = False
-    enable_public_clinic_schedule: bool = False
+    enable_public_clinic_schedule: bool = True
     invitation_expire_hours: int = 72
     smtp_host: str | None = None
     smtp_port: int = 587
