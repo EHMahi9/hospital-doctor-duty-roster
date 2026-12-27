@@ -65,3 +65,10 @@ Legend: permitted roles are listed per feature; `auth` means any authenticated u
 4. No missing route-level role guards were found in the static scan: every management endpoint has an explicit `require_roles`/`get_current_user` dependency, and public clinic schedule is intentionally anonymous.
 
 All other cross-role and per-feature behaviors are covered by the backend regression suites (Phase 01, 02, 09), which pass on SQLite and PostgreSQL.
+
+## Notes
+
+- `POST /auth/invitations` and `POST /auth/users`: `SA` may create any role; `A` may create only non-privileged roles (staff/doctor). Attempts to create an admin role as `A` return `403`.
+- `GET /roster`: doctors see only their own published duties; staff and admins see all published duties in the selected month (staff rows omit contact details).
+- `GET /leaves`: staff receive an empty list; doctors see only their own leaves.
+- `GET /notifications`: the default `mine=True` returns all notifications to staff; pass `mine=false` to restrict to the caller's notifications.
