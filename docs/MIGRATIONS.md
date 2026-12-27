@@ -62,6 +62,18 @@ docker exec roster-pg-test psql -U roster -d roster_recovered \
 
 Result: restored database retained the seeded doctor and duty rows and reported Alembic revision `0002_phase02_publication`. The temporary recovery database was dropped after verification. Production recovery should additionally verify `/ready`, run a read-only roster/version query, and confirm publication retry idempotency before reopening writes.
 
+## Legacy Render bootstrap
+
+The first production deployment predates Alembic and was created by `Base.metadata.create_all()`. For PostgreSQL databases that contain the `departments` table but no `alembic_version` table, `run_migrations()` bootstraps them safely:
+
+1. Apply any model-created tables that are missing (including Phase 02 draft/version tables, Phase 03 workforce tables and Phase 04 clinic session tables).
+2. Add the `notifications.read_at` column that was introduced after that legacy deployment.
+3. Stamp the database at the current Alembic head.
+
+Existing data is preserved; no rows are dropped or rewritten. A database that already has an `alembic_version` table is upgraded through the normal Alembic chain.
+
+Verified on a disposable PostgreSQL 16 instance: a legacy Phase 01 schema (Alembic version table removed) was bootstrapped with `read_at`, `roster_drafts`, `roster_versions`, `roster_draft_assignments`, `swap_requests`, `clinic_sessions` and `clinic_session_events`, and stamped `0004_clinic_sessions`.
+
 ## CI
 
 `.github/workflows/ci.yml` runs:
