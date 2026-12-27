@@ -1,6 +1,6 @@
 # DutyRoster · Hospital scheduling
 
-[Portfolio walkthrough](docs/qa/phase06/handoff.md) · [Deployment and rollback](docs/DEPLOYMENT.md)
+[Portfolio walkthrough](docs/qa/phase06/handoff.md) · [Launch film (42s MP4)](https://www.ebnulhasanmahi.me/assets/media/dutyroster-demo.mp4) · [Deployment and rollback](docs/DEPLOYMENT.md)
 
 Run `sh deploy/start-demo.sh` with Docker Compose and OpenSSL, then open [the local portfolio](http://127.0.0.1:8086). Each 30-minute workspace starts with 18 fictional doctors. Try the coordinator, doctor and staff views without entering credentials.
 
