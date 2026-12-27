@@ -1,6 +1,9 @@
 import hashlib
 import secrets
+from collections import OrderedDict, deque
 from datetime import datetime, timedelta, timezone
+from threading import Lock
+from time import monotonic
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
@@ -27,6 +30,43 @@ from app.schemas.auth import (
 from app.services.audit_service import write_audit_log
 
 router = APIRouter()
+_AUTH_RATE_WINDOW_SECONDS = 60
+_AUTH_RATE_MAX_REQUESTS = 10
+_AUTH_RATE_MAX_KEYS = 10_000
+_auth_limits: OrderedDict[tuple[str, str], deque[float]] = OrderedDict()
+_auth_limits_lock = Lock()
+
+
+def _reset_auth_rate_limits() -> None:
+    with _auth_limits_lock:
+        _auth_limits.clear()
+
+
+def _enforce_auth_rate_limit(scope: str, request: Request) -> None:
+    # Existing regression tests perform many sequential logins from TestClient;
+    # test_release.py exercises enforcement explicitly by overriding environment.
+    if settings.environment == "test":
+        return
+    client_ip = request.client.host if request.client and request.client.host else "unknown"
+    key = (scope, client_ip)
+    now = monotonic()
+    with _auth_limits_lock:
+        queue = _auth_limits.get(key)
+        if queue is None:
+            queue = deque()
+            _auth_limits[key] = queue
+        _auth_limits.move_to_end(key)
+        while len(_auth_limits) > _AUTH_RATE_MAX_KEYS:
+            _auth_limits.popitem(last=False)
+        while queue and queue[0] <= now - _AUTH_RATE_WINDOW_SECONDS:
+            queue.popleft()
+        if len(queue) >= _AUTH_RATE_MAX_REQUESTS:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Too many requests. Please wait a minute and try again.",
+                headers={"Retry-After": str(_AUTH_RATE_WINDOW_SECONDS)},
+            )
+        queue.append(now)
 
 
 def _as_utc(value: datetime) -> datetime:
@@ -41,6 +81,7 @@ def _hash_token(token: str) -> str:
 
 @router.post("/login", response_model=TokenResponse)
 def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)) -> TokenResponse:
+    _enforce_auth_rate_limit("login", request)
     user = db.query(User).filter(User.email == payload.email).one_or_none()
     if not user or not verify_password(payload.password, user.hashed_password):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or password.")
@@ -162,6 +203,7 @@ def accept_invitation(
     request: Request,
     db: Session = Depends(get_db),
 ) -> TokenResponse:
+    _enforce_auth_rate_limit("accept_invitation", request)
     invitation = (
         db.query(Invitation)
         .filter(Invitation.token_hash == _hash_token(payload.token))

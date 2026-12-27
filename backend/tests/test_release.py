@@ -64,3 +64,33 @@ def test_bootstrap_once(db_session):
         create_first(db_session, account)
     db_session.rollback()
     assert db_session.query(User).count() == 1
+
+
+def test_auth_rate_limit_enforced_on_login_and_invitation(monkeypatch, api_env):
+    from app.api.routes import auth as auth_route
+
+    client, _ = api_env
+    auth_route._reset_auth_rate_limits()
+    monkeypatch.setattr(settings, "environment", "production")
+    try:
+        for _ in range(auth_route._AUTH_RATE_MAX_REQUESTS):
+            res = client.post(
+                "/api/auth/login",
+                json={"email": "nobody@example.com", "password": "wrong-password"},
+            )
+            assert res.status_code == 401
+        blocked = client.post(
+            "/api/auth/login",
+            json={"email": "nobody@example.com", "password": "wrong-password"},
+        )
+        assert blocked.status_code == 429
+        assert blocked.headers.get("retry-after") == str(auth_route._AUTH_RATE_WINDOW_SECONDS)
+
+        # Independent bucket for invitation acceptance
+        inv_res = client.post(
+            "/api/auth/accept-invitation",
+            json={"token": "invalid-token-value-1234567890", "password": "StrongPassword123!"},
+        )
+        assert inv_res.status_code in {404, 422}
+    finally:
+        auth_route._reset_auth_rate_limits()

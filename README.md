@@ -24,13 +24,14 @@ backend/
     schemas/           Pydantic API contracts
     services/          scheduling, analytics, notifications, exports
   scripts/seed.py      sample Bangladesh hospital data and roster
-  tests/               scheduler tests
+  tests/               11 pytest suites (regressions, migrations, assistant, B2B, clinic sessions, release)
 frontend/
   src/
-    api/               Axios client and API functions
+    api/               Axios client with cold-start detection and API functions
     components/        layout and shadcn-style UI
-    features/          dashboard, doctors, leaves, roster, analytics
-    store/             Zustand auth store
+    features/          dashboard, doctors, leaves, roster, analytics, workforce swaps, bilingual assistant, clinic schedule
+    store/             Zustand auth & server status stores
+  tests/               Playwright E2E specs (smoke, approval, assistant, workforce, portfolio, responsive, clinic schedule)
 docs/
   API.md
   ARCHITECTURE.md
@@ -105,7 +106,9 @@ Account access:
 - Doctors see only their own published shifts and leave records.
 - Super admin/admin accounts can manage doctors, leaves, roster generation, explicit edits, analytics, and conflict review. Only super admins can review audit history and invite admin accounts.
 
-If the Vercel login page shows a network error, the frontend is usually missing the Render API URL or the backend CORS settings are not deployed yet. Set `VITE_API_BASE_URL` in Vercel, make sure Render has `BACKEND_CORS_ORIGIN_REGEX=https://.*\.vercel\.app`, and redeploy both services.
+If the Vercel login page shows a network error, the frontend is usually missing the Render API URL or the backend CORS settings are not deployed yet. Set `VITE_API_BASE_URL` in Vercel, add the exact HTTPS frontend origin to `BACKEND_CORS_ORIGINS` on Render (leaving `BACKEND_CORS_ORIGIN_REGEX` empty — production startup rejects regex wildcards), and redeploy both services.
+
+Split deployments serve security headers (including CSP, HSTS, `X-Frame-Options: DENY`, and `X-Content-Type-Options: nosniff`) from `frontend/vercel.json`, while the FastAPI backend applies per-IP sliding-window rate limits on `/api/auth/login` and `/api/auth/accept-invitation` (10 requests/minute each) in addition to Nginx limits on Docker deployments.
 
 ## Local Development
 

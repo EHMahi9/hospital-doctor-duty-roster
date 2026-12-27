@@ -1,4 +1,4 @@
-"""Anonymous, read-only public clinic-session listing, disabled by default."""
+"""Anonymous, read-only public clinic-session listing (enabled by default; gate via ENABLE_PUBLIC_CLINIC_SCHEDULE)."""
 
 from datetime import datetime, timedelta, timezone
 
