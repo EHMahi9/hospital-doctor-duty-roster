@@ -1,4 +1,6 @@
-from contextlib import asynccontextmanager
+import asyncio
+import logging
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -16,12 +18,38 @@ from app.db.migrations import alembic_config
 
 demo = settings.environment == "demo"
 private = demo or settings.environment == "production"
+logger = logging.getLogger(__name__)
+
+_initialization_status = "not_started"
+_initialization_task: asyncio.Task[None] | None = None
 if demo:
     from app import portfolio
 
 
+def _initialize_database() -> None:
+    db = SessionLocal()
+    try:
+        run_migrations()
+        ensure_initial_data(db)
+    finally:
+        db.close()
+
+
+async def _initialize_database_in_background() -> None:
+    global _initialization_status
+    try:
+        await asyncio.to_thread(_initialize_database)
+    except Exception:
+        _initialization_status = "failed"
+        logger.exception("Database initialization failed")
+    else:
+        _initialization_status = "ready"
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    global _initialization_status, _initialization_task
+
     validate_settings()
     if demo:
         portfolio.initialize()
@@ -34,13 +62,26 @@ async def lifespan(_: FastAPI):
             raise RuntimeError("Production requires a dedicated PostgreSQL connection.")
         if settings.default_admin_password or settings.first_super_admin_password:
             raise RuntimeError("Remove seed credentials from production.")
-    run_migrations()
-    db = SessionLocal()
+
+    # Test fixtures create their own schema and do not use this app lifespan.
+    # Every deployed non-demo service initializes in the background so Render
+    # can observe a listening port before a cold PostgreSQL migration finishes.
+    if settings.environment == "test":
+        _initialization_status = "starting"
+        _initialize_database()
+        _initialization_status = "ready"
+    else:
+        _initialization_status = "starting"
+        _initialization_task = asyncio.create_task(_initialize_database_in_background())
+
     try:
-        ensure_initial_data(db)
+        yield
     finally:
-        db.close()
-    yield
+        if _initialization_task and not _initialization_task.done():
+            _initialization_task.cancel()
+            with suppress(asyncio.CancelledError):
+                await _initialization_task
+        _initialization_task = None
 
 
 app = FastAPI(
@@ -84,6 +125,19 @@ async def boundaries(request: Request, call_next):
                 "detail": "Account and directory changes are disabled in the portfolio demo."
             },
         )
+    if (
+        not demo
+        and settings.environment != "test"
+        and _initialization_status != "ready"
+        and path not in {"/health", "/ready"}
+    ):
+        return JSONResponse(
+            status_code=503,
+            content={
+                "detail": "The service is initializing. Please retry shortly.",
+                "status": _initialization_status,
+            },
+        )
     response = await call_next(request)
     response.headers["Cache-Control"] = "no-store"
     response.headers["X-Content-Type-Options"] = "nosniff"
@@ -91,12 +145,34 @@ async def boundaries(request: Request, call_next):
 
 
 @app.get("/health")
-def health() -> dict[str, str]:
-    return {"status": "ok", "service": "hospital-roster-api"}
+def health() -> JSONResponse:
+    if _initialization_status == "failed":
+        return JSONResponse(
+            status_code=503,
+            content={"status": "failed", "service": "hospital-roster-api"},
+        )
+    return JSONResponse(
+        status_code=200,
+        content={
+            "status": "ok",
+            "service": "hospital-roster-api",
+            "initialization": _initialization_status,
+        },
+    )
 
 
 @app.get("/ready")
 def ready() -> JSONResponse:
+    if not demo and _initialization_status != "ready":
+        return JSONResponse(
+            status_code=503,
+            content={
+                "status": "not_ready",
+                "database": "initializing"
+                if _initialization_status == "starting"
+                else "migration_failed",
+            },
+        )
     try:
         with engine.connect() as connection:
             if demo:
